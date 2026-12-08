@@ -75,7 +75,7 @@ teste automático e snapshot/rollback.
    addon com binários de várias plataformas. Sprites de personagem conhecido
    não devem ir para uma versão comercial; trocar por arte própria/licenciada
    antes de publicar.
-9. **Nomes com grafia mista** (Dimencional, Moviment, Proximiy, Trow) e pastas
+9. **Nomes com grafia mista** (Dimensional, Moviment, Proximiy, Trow) e pastas
    com espaços: funcionam, mas renomear exige cuidado com UIDs e referências
    de cena; fazer só com teste antes/depois.
 

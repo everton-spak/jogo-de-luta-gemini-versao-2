@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cd73a1fempa6y"]
 
-[ext_resource type="Script" uid="uid://ca0a7kh0q0h6f" path="res://components/fsm attack/Attacks/special attack/Hadouken/HadoukenProjectile.gd" id="1_uyo2e"]
+[ext_resource type="Script" uid="uid://ca0a7kh0q0h6f" path="res://components/fsm_attack/Attacks/special_attack/Hadouken/HadoukenProjectile.gd" id="1_uyo2e"]
 [ext_resource type="Texture2D" uid="uid://c1cpnunwmyle6" path="res://shin ryu sprites/efeitos/1090-0.png" id="2_bd75e"]
 [ext_resource type="Texture2D" uid="uid://dgx8d4mmko5we" path="res://shin ryu sprites/efeitos/1090-1.png" id="3_72q13"]
 [ext_resource type="Texture2D" uid="uid://pvgd0ggkibkm" path="res://shin ryu sprites/efeitos/1090-2.png" id="4_yuiyn"]
