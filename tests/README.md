@@ -1,0 +1,35 @@
+# Fase B — testes de regressão da versão 2
+
+Testes headless para `everton-spak/jogo-de-luta-gemini-versao-2`, criados a
+partir do plano em `plano-a-partir-da-versao-2.md`.
+
+## Como usar
+
+1. Copie a pasta `tests/` para a raiz do projeto da versão 2.
+2. Rode com a Godot 4.6:
+
+```text
+godot --headless --path . --script res://tests/test_fase_b.gd
+```
+
+Saída esperada: `TESTE FASE B OK`, com 18 checagens e 0 falhas.
+Se algo quebrar, o teste lista as falhas e sai com código 1.
+
+## O que é testado
+
+- A cena `scenes/cenario.tscn` carrega, com Player1, Opponent e MatchManager.
+- A FSM do Player1 liga e monta o mapa global de estados (64 estados).
+- Roteamento dimensional por postura:
+  - hadouken agachado -> `CrouchHadoukenLight`
+  - hadouken em pé -> `StandHadoukenLight`
+  - hadouken aéreo pesado -> `AirHadoukenHeavy`
+  - shoryuken -> `ShoryukenLight`
+- Prioridade de input: a sequência F, D, DF + soco leve gera query de
+  shoryuken, não de hadouken.
+- Cancelamento: normal -> special permitido; special -> normal barrado.
+
+## Resultado registrado
+
+Em 8 de dezembro de 2026, rodando numa cópia da versão 2 com Godot 4.6
+headless: **18 checagens, 0 falhas, TESTE FASE B OK**. Restaram apenas os
+avisos já conhecidos de recursos ainda em uso ao fechar.
