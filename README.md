@@ -1,0 +1,86 @@
+# Jogo de Luta — versão 2
+
+Jogo de luta 2D em **Godot 4.6 / GDScript**, com arquitetura modular baseada
+em componentes e uma **FSM Dimensional** para os lutadores.
+
+> Nota: o `project.godot` está marcado como 4.7, mas o projeto é aberto e
+> testado na Godot 4.6. Evite converter o projeto sem revisar as mudanças.
+
+## Estado atual
+
+- 118 scripts GDScript fora de `addons/`, cerca de 9 mil linhas.
+- Cena de luta com Player1, Opponent, câmera de luta, MatchManager e HUD.
+- Mapa global da FSM com 64 estados por lutador.
+- Testado em Godot 4.6 headless por 600 frames, sem erro de script.
+- Testes de regressão da Fase B passando: 18 checagens, 0 falhas.
+
+## Arquitetura
+
+```text
+Fighter (CharacterBody2D)
+|-- Component
+|   |-- InputComponent / InputBufferComponent
+|   |   |-- InputHistory / Directional / Motion / Charge / Simultaneous
+|   |   `-- MoveList: Shoryuken, Hadouken, Joudan, Tatsumaki,
+|   |       Dodge, MeterCharge, Normal, Dash, Jump, Crouch
+|   |-- AttackComponent        (startup -> active -> recovery)
+|   |-- CancelComponent        (legalidade dos cancelamentos)
+|   |-- PostureComponent
+|   |-- ProjectileSpawnerComponent
+|   |-- Hitbox / Hurtbox / ThrowHurtbox / ProximityBox
+|   |-- Health / Hitstop / ScalingCombo / Stun / GuardMeter / WallSplat
+|   `-- StateMachine (FSM Dimensional)
+|       |-- MovementStateMachine (stand / crouch / air)
+|       |-- AttackStateMachine   (stand / crouch / air, light / heavy)
+|       |-- HurtFSM              (block, dizzy, guard broken, throw tech...)
+|       `-- KnockdownFSM         (knockdown, grounded, wakeup)
+|-- MatchManager (rounds, timer, banners, modo treino)
+|-- FightCamera2D
+`-- FightHUD
+```
+
+Cada estado tem dimensões de **postura** (`stance_dim`), **força**
+(`strength_dim`) e **tier de cancelamento** (`cancel_tier_dim`). O input gera
+uma query, a FSM resolve o estado folha e o `CancelComponent` decide se a
+transição é permitida.
+
+## Sistemas
+
+- Ataques stand/crouch/air leves e pesados.
+- Especiais: hadouken, tatsumaki, shoryuken, joudan e divekick.
+- Cancelamentos por tier, janela de fase, gatling, self-cancel e hit confirm.
+- Input com histórico, motions, charge e prioridade explícita
+  (shoryuken antes de hadouken).
+- Bloqueio, knockdown, wakeup, throw tech, dizzy, guard broken e wall splat.
+- Hitstop, scaling de combo, stun, guard meter e medidor de especial.
+- Modo treino com F1 e reinício com R.
+
+## Como rodar
+
+1. Abra o projeto na Godot 4.6 importando o `project.godot`.
+2. Rode a cena principal com F5.
+
+## Testes
+
+```text
+godot --headless --path . --script res://tests/test_fase_b.gd
+```
+
+Saída esperada: `TESTE FASE B OK` (18 checagens, 0 falhas). Detalhes em
+[`tests/README.md`](tests/README.md).
+
+## Plano de desenvolvimento
+
+O plano a partir desta versão está em
+[`docs/plano-a-partir-da-versao-2.md`](docs/plano-a-partir-da-versao-2.md):
+congelar e medir a base, testes de regressão, limpeza sem mudar gameplay,
+dados de golpe centralizados em Resources, completar throw/guard/stun/IA/
+treino, conteúdo e menus, e online apenas no fim, se for objetivo.
+
+## Pendências conhecidas
+
+- Duplicações de InputBuffer para aposentar.
+- `Leia-Me.txt` desatualizado em relação à cena atual.
+- Hit confirm de projétil ainda como TODO no `CancelComponent`.
+- Sprites de referência não devem ir para uma versão comercial; trocar por
+  arte própria ou licenciada antes de publicar.
