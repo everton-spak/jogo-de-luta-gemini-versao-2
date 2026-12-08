@@ -60,11 +60,11 @@ func _on_hit_area_entered(area: Area2D) -> void:
 	# Acertou Hurtbox direta ou de CharacterBody2D (exceto próprio dono ou alvo invencível/KO)
 	if node is HurtboxComponent and node.fighter != (_hitbox.fighter if _hitbox else null):
 		if _target_is_hittable(node.fighter):
-			_on_hit()
+			_on_hit(true)
 	elif node is CharacterBody2D and _hitbox and node != _hitbox.fighter and node.has_method("get_component"):
 		var hb = node.get_component("HurtboxComponent")
 		if hb is HurtboxComponent and hb.area_2d == area and _target_is_hittable(node):
-			_on_hit()
+			_on_hit(true)
 
 func _target_is_hittable(target: Node) -> bool:
 	if not target or not target.has_method("get_component"):
@@ -76,9 +76,15 @@ func _target_is_hittable(target: Node) -> bool:
 			return false
 	return true
 
-func _on_hit() -> void:
+func _on_hit(confirm_attacker_hit: bool = false) -> void:
 	if _dead: return
 	_dead = true
+	# Hit confirm de projetil: avisa o CancelComponent do dono quando o
+	# projetil conecta num lutador (clash entre projeteis nao confirma).
+	if confirm_attacker_hit and _hitbox and _hitbox.fighter and _hitbox.fighter.has_method("get_component"):
+		var cancel = _hitbox.fighter.get_component("CancelComponent")
+		if cancel and cancel.has_method("confirm_hit"):
+			cancel.confirm_hit()
 	_active = false
 	if _hitbox and _hitbox.collision_shape:
 		_hitbox.collision_shape.set_deferred("disabled", true)

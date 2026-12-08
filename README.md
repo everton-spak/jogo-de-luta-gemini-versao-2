@@ -79,8 +79,8 @@ treino, conteúdo e menus, e online apenas no fim, se for objetivo.
 
 ## Pendências conhecidas
 
-- Duplicações de InputBuffer para aposentar.
-- `Leia-Me.txt` desatualizado em relação à cena atual.
-- Hit confirm de projétil ainda como TODO no `CancelComponent`.
 - Sprites de referência não devem ir para uma versão comercial; trocar por
-  arte própria ou licenciada antes de publicar.
+  arte própria ou licenciada antes de publicar. Ver
+  [`docs/assets-e-licenca.md`](docs/assets-e-licenca.md).
+- A física/colisão da Godot no núcleo dificulta replay e rollback online;
+  tratar apenas se online virar objetivo.

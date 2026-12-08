@@ -36,9 +36,9 @@ extends Component
 # CONECTADO. Rastreado intrinsecamente: o CancelComponent escuta o signal
 # `attack_connected` do HitboxComponent e marca _hit_confirmed=true. Reseta a
 # cada novo ataque (em register_cancel) e ao voltar pro neutro.
-# OBS: projéteis (Hadouken) têm hitbox PRÓPRIA — esse rastreio só pega hits do
-# hitbox principal do fighter. Pra hit-confirm em specials de projétil, o
-# projétil precisaria emitir um signal que aqui escutaria também (TODO).
+# OBS: hits do hitbox principal chegam pelo signal attack_connected. Hits de
+# projétil chegam por HadoukenProjectile._on_hit(true), que chama confirm_hit()
+# no CancelComponent do dono quando conecta num lutador.
 @export var require_hit_to_special_cancel: bool = false
 
 @export_group("Gatling (cadeia de normais)")
@@ -69,7 +69,7 @@ var _hit_confirmed: bool = false
 func _on_initialized() -> void:
 	attack = get_component("AttackComponent") as AttackComponent
 	# Auto-pluga no hitbox principal pra rastrear hits do fighter.
-	# (Hits de projétil não passam aqui — o projétil tem hitbox próprio.)
+	# Hits de projétil chamam confirm_hit() direto (ver HadoukenProjectile).
 	var hitbox = get_component("HitboxComponent")
 	if hitbox and hitbox.has_signal("attack_connected"):
 		if not hitbox.attack_connected.is_connected(_on_attack_connected):
