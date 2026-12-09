@@ -53,6 +53,12 @@ func _on_area_entered(area: Area2D) -> void:
 			"react": "yes",
 		}
 	}
+	# Fase E: grab que não foi techado aplica o dano do golpe (antes o
+	# ThrownState rodava sem tirar vida).
+	if target_type == "grabbed":
+		var health = fighter.get_component("HealthComponent")
+		if health and health.has_method("take_damage") and hit_node.damage > 0:
+			health.take_damage(hit_node.damage)
 	main_fsm.enter(payload)
 
 	# Invuln temporária deferred pra evitar erro durante flush de sinais da Area2D.

@@ -28,6 +28,12 @@ var p1_wins: int = 0
 var p2_wins: int = 0
 var training_mode: bool = false
 
+# Fase E: dummy de treino (F2 alterna parado/bloqueando/desligado),
+# reset de posição (F3) e IA no oponente (F4).
+var dummy_mode: int = 0 # 0=desligado, 1=parado, 2=bloqueando
+var ai_enabled: bool = false
+var _ai: AIInputComponent = null
+
 var _timer_accum: float = 99.0
 var _last_displayed_sec: int = 99
 var _sequence_token: int = 0
@@ -81,6 +87,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		start_new_match()
 	elif key == KEY_F1:
 		set_training_mode(not training_mode)
+	elif key == KEY_F2 and training_mode:
+		dummy_mode = (dummy_mode + 1) % 3
+		var nomes := ["DESLIGADO", "PARADO", "BLOQUEANDO"]
+		banner_requested.emit("DUMMY: " + nomes[dummy_mode], "F2 alterna | F3 reseta posicao", Color(0.35, 0.9, 1.0), 1.0)
+		_apply_dummy_override()
+	elif key == KEY_F3 and training_mode:
+		reset_positions()
+	elif key == KEY_F4:
+		ai_enabled = not ai_enabled
+		banner_requested.emit("IA: " + ("LIGADA" if ai_enabled else "DESLIGADA"), "F4 alterna", Color(0.35, 0.9, 1.0), 1.0)
+		if not ai_enabled:
+			_clear_opponent_override()
 
 func set_training_mode(enabled: bool) -> void:
 	training_mode = enabled
@@ -96,6 +114,8 @@ func set_training_mode(enabled: bool) -> void:
 			phase = Phase.FIGHTING
 			phase_changed.emit("FIGHTING")
 	else:
+		dummy_mode = 0
+		_clear_opponent_override()
 		start_new_match()
 
 func start_new_match() -> void:
@@ -139,6 +159,61 @@ func _begin_round() -> void:
 	banner_requested.emit("FIGHT!", "", Color(1.0, 0.35, 0.2), 0.55)
 	phase = Phase.FIGHTING
 	phase_changed.emit("FIGHTING")
+
+func _physics_process(_delta: float) -> void:
+	if training_mode and dummy_mode != 0:
+		_apply_dummy_override()
+	elif ai_enabled and phase == Phase.FIGHTING:
+		_tick_ai()
+
+func _opponent_input() -> Component:
+	return fighter_p2.get_component("InputComponent") if fighter_p2 else null
+
+func _clear_opponent_override() -> void:
+	var inp := _opponent_input()
+	if inp:
+		inp.override_active = false
+		inp.override_direction = Vector2.ZERO
+		inp.override_just_pressed = ""
+
+func _apply_dummy_override() -> void:
+	var inp := _opponent_input()
+	if not inp:
+		return
+	if dummy_mode == 0:
+		_clear_opponent_override()
+		return
+	inp.override_active = true
+	inp.override_just_pressed = ""
+	if dummy_mode == 1:
+		inp.override_direction = Vector2.ZERO
+	else:
+		# Bloqueando: segura pra longe do Player1.
+		var away := signf(fighter_p2.global_position.x - fighter_p1.global_position.x)
+		inp.override_direction = Vector2(away if away != 0.0 else 1.0, 0)
+
+func reset_positions() -> void:
+	_reset_single_fighter(fighter_p1, p1_spawn_pos, 1.0)
+	_reset_single_fighter(fighter_p2, p2_spawn_pos, -1.0)
+	_apply_dummy_override()
+
+func _tick_ai() -> void:
+	var inp := _opponent_input()
+	if not inp or not fighter_p1 or not fighter_p2:
+		return
+	if _ai == null:
+		_ai = AIInputComponent.new()
+	var dist := absf(fighter_p2.global_position.x - fighter_p1.global_position.x)
+	var facing := signf(fighter_p1.global_position.x - fighter_p2.global_position.x)
+	var attacking := false
+	var fsm = fighter_p1.get("root_fsm")
+	if fsm:
+		attacking = "Attacking" in fsm.get_tags()
+	var d := _ai.tick(dist, facing if facing != 0.0 else -1.0, attacking)
+	inp.override_active = true
+	inp.override_direction = d["direction"]
+	if d["action"] != "":
+		inp.override_just_pressed = d["action"]
 
 func _process(delta: float) -> void:
 	if phase != Phase.FIGHTING:

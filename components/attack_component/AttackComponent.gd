@@ -159,6 +159,9 @@ func setup_hitbox(state) -> void:
 	hitbox.hitstun_duration = state.hitstun
 	hitbox.knockback_force = Vector2(state.knockback.x * f_dir, state.knockback.y)
 	hitbox.attack_level = state.attack_level
+	# Fase E: estados de agarrão ligam is_throw (antes nunca era setado e o
+	# ThrowHurtbox nunca recebia o grab).
+	hitbox.is_throw = state.type_dim in ["super_throw", "throw", "grab"]
 	if hitbox.area_2d:
 		hitbox.area_2d.position = Vector2(state.hitbox_offset.x * f_dir, state.hitbox_offset.y)
 	if hitbox.collision_shape:
