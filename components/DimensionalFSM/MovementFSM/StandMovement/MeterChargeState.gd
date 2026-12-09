@@ -31,7 +31,7 @@ extends State
 
 # Botões que precisam estar segurados pra manter o state. Se qualquer um for
 # solto, sai pro Idle.
-const HOLD_BUTTONS: Array[String] = ["punch_heavy", "kick_heavy"]
+const HOLD_BUTTONS: Array[String] = ["punch_light", "kick_heavy"]
 # Nome do nó BarComponent que representa o super meter.
 const METER_BAR_NAME: String = "MeterBar"
 

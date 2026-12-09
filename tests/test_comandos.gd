@@ -1,5 +1,5 @@
 extends SceneTree
-# Comandos: LP+LK=dash, LK+HP=throw normal, tech LK+HP, charge SP+SK.
+# Comandos: LP+LK=dash, LK+HP=throw normal, tech LK+HP, charge LP+HK.
 var falhas := 0
 var total := 0
 func check(cond: bool, nome: String) -> void:
@@ -24,7 +24,7 @@ func _init() -> void:
 
 	# LK+HP -> throw
 	buf.history._add_to_buffer("kick_light")
-	buf.history._add_to_buffer("punch_heavy")
+	buf.history._add_to_buffer("punch_light")
 	var r2 = buf.check_special_moves(tags)
 	check(r2.get("query", {}).get("type", "") == "throw", "LK+HP gera throw")
 
@@ -46,11 +46,11 @@ func _init() -> void:
 	buf2.history._add_to_buffer("punch_heavy")
 	check(th._detect_throw_tech(), "tech detecta LK+HP")
 
-	# Charge SP+SK simultaneos -> meter_charge
-	buf.history._add_to_buffer("punch_heavy")
+	# Charge LP+HK simultaneos -> meter_charge
+	buf.history._add_to_buffer("punch_light")
 	buf.history._add_to_buffer("kick_heavy")
 	var r3 = buf.check_special_moves(tags)
-	check(r3.get("query", {}).get("type", "") == "meter_charge", "SP+SK gera meter_charge")
+	check(r3.get("query", {}).get("type", "") == "meter_charge", "LP+HK gera meter_charge")
 	print("Checagens: ", total, " | Falhas: ", falhas)
 	print("TESTE COMANDOS OK" if falhas == 0 else "TESTE COMANDOS FALHOU")
 	quit(1 if falhas else 0)
