@@ -26,6 +26,22 @@ func check_execution_query(buffer: InputBuffer) -> Dictionary:
 		if "Dashing" in tags or "Run" in tags or "Dodge" in tags:
 			return {}
 
+	# 0. LP+LK simultaneos = dash (decisao do Everton). Direcao segurada manda;
+	# neutro = pra frente. Consome os botoes pra nao sair normal junto.
+	if buffer.simultaneous and buffer.simultaneous.is_simultaneous_buffered(["punch_light", "kick_light"]):
+		buffer.simultaneous.consume_simultaneous(["punch_light", "kick_light"])
+		var held_x := 0.0
+		if buffer.input:
+			held_x = sign(buffer.input.get_movement_direction().x)
+		var dir_x: float = held_x if held_x != 0.0 else facing
+		return {
+			"type": "movement",
+			"stance": "ground",
+			"direction": "any",
+			"dash_dir": "forward" if dir_x == facing else "backward",
+			"dir_x": dir_x
+		}
+
 	# 1. Verifica Forward Dash (Frente -> Neutro -> Frente) dentro da janela de tap
 	if buffer.motions.is_sequence_buffered(["F", "N", "F"], false, buffer_window_msec):
 		buffer.history.consume_all_action("F")

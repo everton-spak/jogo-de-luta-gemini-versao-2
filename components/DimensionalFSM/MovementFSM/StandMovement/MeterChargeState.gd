@@ -1,8 +1,8 @@
 class_name MeterChargeState
 extends State
 
-# Animação de carga de meter: jogador segura LP+HK pra encher a MeterBar.
-# Solta qualquer um dos dois → volta pro IdleState.
+# Animação de carga de meter: jogador segura um botão de golpe pra encher a MeterBar.
+# Solta todos os botões → volta pro IdleState.
 #
 # Tier 0 (Cancellable): jogador VULNERÁVEL e INTERROMPÍVEL — qualquer ataque
 # do oponente pega, e o jogador pode cancelar com qualquer move dele próprio
@@ -12,7 +12,7 @@ extends State
 # Busca por nome de nó "MeterBar" — se renomear na cena, atualizar METER_BAR_NAME.
 
 @export var anim_name: String = "meter_charge"
-# Quanto a MeterBar enche por segundo enquanto LP+HK estão segurados.
+# Quanto a MeterBar enche por segundo enquanto um golpe está segurado.
 # 25/s → 4 segundos pra encher uma barra de 100 do zero. Tunar pra balancear.
 @export var charge_rate_per_sec: float = 25.0
 # Ajuste vertical do sprite enquanto o state ativo (corrige anim que afunda).
@@ -31,7 +31,7 @@ extends State
 
 # Botões que precisam estar segurados pra manter o state. Se qualquer um for
 # solto, sai pro Idle.
-const HOLD_BUTTONS: Array[String] = ["punch_light", "kick_heavy"]
+const HOLD_BUTTONS: Array[String] = ["punch_light", "punch_heavy", "kick_light", "kick_heavy"]
 # Nome do nó BarComponent que representa o super meter.
 const METER_BAR_NAME: String = "MeterBar"
 
@@ -101,9 +101,9 @@ func _holding_required() -> bool:
 	if not input:
 		return false
 	for btn in HOLD_BUTTONS:
-		if not input.is_action_pressed(btn):
-			return false
-	return true
+		if input.is_action_pressed(btn):
+			return true
+	return false
 
 func get_tags() -> Array[String]:
 	# "Cancellable" permite que NormalMoves e outros moves firam durante a carga

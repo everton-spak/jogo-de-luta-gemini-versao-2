@@ -2,7 +2,7 @@ class_name ThrowHurtboxComponent
 extends BoxComponent
 
 # Recebe agarrões (hitbox.is_throw=true). Antes de virar grab, checa janela de
-# THROW TECH: se o defensor apertou LP+LK nos últimos `throw_tech_window_msec`,
+# THROW TECH: se o defensor apertou LK+HP nos últimos `throw_tech_window_msec`,
 # rola pra ThrowTechState em vez de ThrownState.
 #
 # Query inclui "react": "yes" pra rotear pra HurtFSM corretamente.
@@ -39,7 +39,7 @@ func _on_area_entered(area: Area2D) -> void:
 	if "Invincible" in tags or "KO" in tags or "Knockdown" in tags or "Thrown" in tags or "TechRecovery" in tags:
 		return
 
-	# Throw-tech: LP+LK ambos no buffer recente → escape.
+	# Throw-tech: LK+HP ambos no buffer recente → escape.
 	var target_type: String = "throw_tech" if _detect_throw_tech() else "grabbed"
 
 	var payload := {
@@ -74,6 +74,6 @@ func _detect_throw_tech() -> bool:
 	var history = input_buffer.history
 	# Ambos botões precisam estar buffered dentro da janela curta.
 	# Tipo explícito (não :=) porque history vem como Variant da prop do InputBuffer.
-	var lp_recent: bool = history.is_action_buffered("punch_light", throw_tech_window_msec)
 	var lk_recent: bool = history.is_action_buffered("kick_light", throw_tech_window_msec)
-	return lp_recent and lk_recent
+	var hp_recent: bool = history.is_action_buffered("punch_heavy", throw_tech_window_msec)
+	return lk_recent and hp_recent

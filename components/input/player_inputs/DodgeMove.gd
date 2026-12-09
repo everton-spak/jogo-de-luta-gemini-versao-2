@@ -1,7 +1,8 @@
 class_name DodgeMove
 extends MoveComponent
 
-# Esquiva: LP + LK apertados SIMULTANEAMENTE (janela do SimultaneousInterpreter).
+# Esquiva: SEM COMANDO desde a troca decidida pelo Everton (LP+LK virou dash).
+# O estado DodgeState continua existindo, mas nenhum input dispara o dodge.
 # Direção lida com LENIENCY em 3 camadas:
 #   1. Input atual segurado (caso mais comum: jogador segura direção e aperta botões).
 #   2. Tap tracker próprio — captura is_action_just_pressed("left"/"right") sem debounce,
@@ -51,6 +52,7 @@ func _physics_process(_delta: float) -> void:
 		_last_lr_tap_x = 1.0
 
 func check_execution_query(buffer: InputBuffer) -> Dictionary:
+	return {} # sem trigger (LP+LK agora e dash); ver cabecalho do arquivo
 	var fsm = null
 	if buffer.fighter:
 		fsm = buffer.fighter.get_component("StateMachine")
