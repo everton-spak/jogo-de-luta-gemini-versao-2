@@ -31,7 +31,7 @@ extends State
 
 # Botões que precisam estar segurados pra manter o state. Se qualquer um for
 # solto, sai pro Idle.
-const HOLD_BUTTONS: Array[String] = ["punch_light", "punch_heavy", "kick_light", "kick_heavy"]
+const HOLD_BUTTONS: Array[String] = ["punch_heavy", "kick_heavy"]
 # Nome do nó BarComponent que representa o super meter.
 const METER_BAR_NAME: String = "MeterBar"
 
@@ -101,9 +101,9 @@ func _holding_required() -> bool:
 	if not input:
 		return false
 	for btn in HOLD_BUTTONS:
-		if input.is_action_pressed(btn):
-			return true
-	return false
+		if not input.is_action_pressed(btn):
+			return false
+	return true
 
 func get_tags() -> Array[String]:
 	# "Cancellable" permite que NormalMoves e outros moves firam durante a carga
