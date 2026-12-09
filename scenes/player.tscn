@@ -379,6 +379,40 @@
 [ext_resource type="Script" uid="uid://cct8mspb6xs4s" path="res://components/DimensionalFSM/AttackFSM/CrouchAttack/CrouchHadoukenHeavy.gd" id="342_chdh"]
 [ext_resource type="Script" uid="uid://cfe0j8o4laopo" path="res://components/DimensionalFSM/AttackFSM/CrouchAttack/CrouchTatsumakiLight.gd" id="343_cttl"]
 [ext_resource type="Script" uid="uid://drvgjovvsq585" path="res://components/DimensionalFSM/AttackFSM/CrouchAttack/CrouchTatsumakiHeavy.gd" id="344_ctth"]
+[ext_resource type="Resource" path="res://data/moves/air_attack.tres" id="900_0"]
+[ext_resource type="Resource" path="res://data/moves/air_divekick_heavy.tres" id="900_1"]
+[ext_resource type="Resource" path="res://data/moves/air_divekick_light.tres" id="900_2"]
+[ext_resource type="Resource" path="res://data/moves/air_hadouken_heavy.tres" id="900_3"]
+[ext_resource type="Resource" path="res://data/moves/air_hadouken_light.tres" id="900_4"]
+[ext_resource type="Resource" path="res://data/moves/air_heavy_kick.tres" id="900_5"]
+[ext_resource type="Resource" path="res://data/moves/air_heavy_punch.tres" id="900_6"]
+[ext_resource type="Resource" path="res://data/moves/air_light_kick.tres" id="900_7"]
+[ext_resource type="Resource" path="res://data/moves/air_light_punch.tres" id="900_8"]
+[ext_resource type="Resource" path="res://data/moves/air_tatsumaki_heavy.tres" id="900_9"]
+[ext_resource type="Resource" path="res://data/moves/air_tatsumaki_light.tres" id="900_10"]
+[ext_resource type="Resource" path="res://data/moves/crouch_attack.tres" id="900_11"]
+[ext_resource type="Resource" path="res://data/moves/crouch_hadouken_heavy.tres" id="900_12"]
+[ext_resource type="Resource" path="res://data/moves/crouch_hadouken_light.tres" id="900_13"]
+[ext_resource type="Resource" path="res://data/moves/crouch_heavy_kick.tres" id="900_14"]
+[ext_resource type="Resource" path="res://data/moves/crouch_heavy_punch.tres" id="900_15"]
+[ext_resource type="Resource" path="res://data/moves/crouch_light_kick.tres" id="900_16"]
+[ext_resource type="Resource" path="res://data/moves/crouch_light_punch.tres" id="900_17"]
+[ext_resource type="Resource" path="res://data/moves/crouch_tatsumaki_heavy.tres" id="900_18"]
+[ext_resource type="Resource" path="res://data/moves/crouch_tatsumaki_light.tres" id="900_19"]
+[ext_resource type="Resource" path="res://data/moves/shoryuken_f_s_m.tres" id="900_20"]
+[ext_resource type="Resource" path="res://data/moves/shoryuken_heavy.tres" id="900_21"]
+[ext_resource type="Resource" path="res://data/moves/shoryuken_light.tres" id="900_22"]
+[ext_resource type="Resource" path="res://data/moves/stand_attack.tres" id="900_23"]
+[ext_resource type="Resource" path="res://data/moves/stand_hadouken_heavy.tres" id="900_24"]
+[ext_resource type="Resource" path="res://data/moves/stand_hadouken_light.tres" id="900_25"]
+[ext_resource type="Resource" path="res://data/moves/stand_heavy_kick.tres" id="900_26"]
+[ext_resource type="Resource" path="res://data/moves/stand_heavy_punch.tres" id="900_27"]
+[ext_resource type="Resource" path="res://data/moves/stand_joudan_heavy.tres" id="900_28"]
+[ext_resource type="Resource" path="res://data/moves/stand_joudan_light.tres" id="900_29"]
+[ext_resource type="Resource" path="res://data/moves/stand_light_kick.tres" id="900_30"]
+[ext_resource type="Resource" path="res://data/moves/stand_light_punch.tres" id="900_31"]
+[ext_resource type="Resource" path="res://data/moves/stand_tatsumaki_heavy.tres" id="900_32"]
+[ext_resource type="Resource" path="res://data/moves/stand_tatsumaki_light.tres" id="900_33"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_kkgei"]
 resource_local_to_scene = true
@@ -1699,12 +1733,14 @@ metadata/_custom_type_script = "uid://doj0cofoh2y3h"
 
 [node name="StandAttack" type="Node" parent="Component/StateMachine/AttackStateMachine" unique_id=1719252906]
 script = ExtResource("180_xxg78")
+move_data = ExtResource("900_23")
 initial_state_name = "StandLightPunch"
 stance_dim = "ground"
 metadata/_custom_type_script = "uid://cvhtl0psoewbd"
 
 [node name="StandLightPunch" type="Node" parent="Component/StateMachine/AttackStateMachine/StandAttack" unique_id=1626983553]
 script = ExtResource("181_xxg78")
+move_data = ExtResource("900_31")
 stance_dim = "ground"
 strength_dim = "light"
 type_dim = "punch"
@@ -1716,21 +1752,25 @@ metadata/_custom_type_script = "uid://qxwbw3feaa7v"
 
 [node name="StandLightKick" type="Node" parent="Component/StateMachine/AttackStateMachine/StandAttack" unique_id=677518261]
 script = ExtResource("215_5lhw1")
+move_data = ExtResource("900_30")
 stance_dim = "ground"
 strength_dim = "light"
 
 [node name="StandHeavyPunch" type="Node" parent="Component/StateMachine/AttackStateMachine/StandAttack" unique_id=112233445]
 script = ExtResource("230_shp")
+move_data = ExtResource("900_27")
 stance_dim = "ground"
 strength_dim = "heavy"
 
 [node name="StandHeavyKick" type="Node" parent="Component/StateMachine/AttackStateMachine/StandAttack" unique_id=223344556]
 script = ExtResource("231_shk")
+move_data = ExtResource("900_26")
 stance_dim = "ground"
 strength_dim = "heavy"
 
 [node name="StandHadoukenHeavy" type="Node" parent="Component/StateMachine/AttackStateMachine/StandAttack" unique_id=698347629]
 script = ExtResource("194_tj70q")
+move_data = ExtResource("900_24")
 projectile_scene = ExtResource("196_68nro")
 stance_dim = "ground"
 strength_dim = "heavy"
@@ -1738,6 +1778,7 @@ type_dim = "hadouken"
 
 [node name="StandHadoukenLight" type="Node" parent="Component/StateMachine/AttackStateMachine/StandAttack" unique_id=1036275277]
 script = ExtResource("196_27c74")
+move_data = ExtResource("900_25")
 projectile_scene = ExtResource("196_68nro")
 stance_dim = "ground"
 strength_dim = "light"
@@ -1745,33 +1786,39 @@ type_dim = "hadouken"
 
 [node name="StandJoudanHeavy" type="Node" parent="Component/StateMachine/AttackStateMachine/StandAttack" unique_id=1607750661]
 script = ExtResource("217_5uixd")
+move_data = ExtResource("900_28")
 velocity = 1300.0
 distance = 650.0
 travel_anim_frames = 4
 
 [node name="StandJoudanLight" type="Node" parent="Component/StateMachine/AttackStateMachine/StandAttack" unique_id=1985796689]
 script = ExtResource("218_p6pc0")
+move_data = ExtResource("900_29")
 velocity = 1300.0
 distance = 455.0
 travel_anim_frames = 4
 
 [node name="StandTatsumakiHeavy" type="Node" parent="Component/StateMachine/AttackStateMachine/StandAttack" unique_id=206786555]
 script = ExtResource("313_shvcb")
+move_data = ExtResource("900_32")
 travel_speed = 650.0
 metadata/_custom_type_script = "uid://cybuity8pq5vu"
 
 [node name="StandTatsumakiLight" type="Node" parent="Component/StateMachine/AttackStateMachine/StandAttack" unique_id=450246451]
 script = ExtResource("307_fkbsy")
+move_data = ExtResource("900_33")
 travel_speed = 520.0
 metadata/_custom_type_script = "uid://dj08uw6rn6dck"
 
 [node name="AirAttack" type="Node" parent="Component/StateMachine/AttackStateMachine" unique_id=1334317197]
 script = ExtResource("197_wvc5d")
+move_data = ExtResource("900_0")
 stance_dim = "air"
 metadata/_custom_type_script = "uid://c1g062ypxvq3"
 
 [node name="AirLightPunch" type="Node" parent="Component/StateMachine/AttackStateMachine/AirAttack" unique_id=695271860]
 script = ExtResource("198_27c74")
+move_data = ExtResource("900_8")
 stance_dim = "air"
 strength_dim = "light"
 hitbox_offset = Vector2(58.5, 15.6)
@@ -1779,15 +1826,19 @@ hitbox_size = Vector2(162.5, 45.5)
 
 [node name="AirLightKick" type="Node" parent="Component/StateMachine/AttackStateMachine/AirAttack" unique_id=363464689]
 script = ExtResource("222_3rsyo")
+move_data = ExtResource("900_7")
 
 [node name="AirHeavyPunch" type="Node" parent="Component/StateMachine/AttackStateMachine/AirAttack" unique_id=334455667]
 script = ExtResource("234_ahp")
+move_data = ExtResource("900_6")
 
 [node name="AirHeavyKick" type="Node" parent="Component/StateMachine/AttackStateMachine/AirAttack" unique_id=445566778]
 script = ExtResource("235_ahk")
+move_data = ExtResource("900_5")
 
 [node name="AirHadoukenHeavy" type="Node" parent="Component/StateMachine/AttackStateMachine/AirAttack" unique_id=1646583726]
 script = ExtResource("296_pwf66")
+move_data = ExtResource("900_3")
 projectile_scene = ExtResource("196_68nro")
 stance_dim = "air"
 strength_dim = "heavy"
@@ -1795,6 +1846,7 @@ metadata/_custom_type_script = "uid://dpgrfl4w5gwr2"
 
 [node name="AirHadoukenLight" type="Node" parent="Component/StateMachine/AttackStateMachine/AirAttack" unique_id=1370943711]
 script = ExtResource("297_v5rjw")
+move_data = ExtResource("900_4")
 projectile_scene = ExtResource("196_68nro")
 stance_dim = "air"
 strength_dim = "light"
@@ -1802,67 +1854,82 @@ metadata/_custom_type_script = "uid://do45n6dq681s4"
 
 [node name="AirDivekickHeavy" type="Node" parent="Component/StateMachine/AttackStateMachine/AirAttack" unique_id=1862243923]
 script = ExtResource("298_5inco")
+move_data = ExtResource("900_1")
 stance_dim = "air"
 strength_dim = "heavy"
 
 [node name="AirDivekickLight" type="Node" parent="Component/StateMachine/AttackStateMachine/AirAttack" unique_id=1777437627]
 script = ExtResource("299_up63a")
+move_data = ExtResource("900_2")
 stance_dim = "air"
 strength_dim = "light"
 
 [node name="AirTatsumakiHeavy" type="Node" parent="Component/StateMachine/AttackStateMachine/AirAttack" unique_id=1354054769]
 script = ExtResource("324_1s6u8")
+move_data = ExtResource("900_9")
 metadata/_custom_type_script = "uid://cocc24qwi0dn6"
 
 [node name="AirTatsumakiLight" type="Node" parent="Component/StateMachine/AttackStateMachine/AirAttack" unique_id=941616619]
 script = ExtResource("325_vx1ql")
+move_data = ExtResource("900_10")
 metadata/_custom_type_script = "uid://c6wklwvkpy8b0"
 
 [node name="CrouchAttack" type="Node" parent="Component/StateMachine/AttackStateMachine" unique_id=2100969619]
 script = ExtResource("225_p6pc0")
+move_data = ExtResource("900_11")
 stance_dim = "crouch"
 metadata/_custom_type_script = "uid://dckfa30aygmyq"
 
 [node name="CrouchLightPunch" type="Node" parent="Component/StateMachine/AttackStateMachine/CrouchAttack" unique_id=1626176634]
 script = ExtResource("226_god42")
+move_data = ExtResource("900_17")
 stance_dim = "crouch"
 strength_dim = "light"
 
 [node name="CrouchLightKick" type="Node" parent="Component/StateMachine/AttackStateMachine/CrouchAttack" unique_id=484476253]
 script = ExtResource("227_m4v07")
+move_data = ExtResource("900_16")
 
 [node name="CrouchHeavyPunch" type="Node" parent="Component/StateMachine/AttackStateMachine/CrouchAttack" unique_id=556677889]
 script = ExtResource("232_chp")
+move_data = ExtResource("900_15")
 hitbox_offset = Vector2(88, -70)
 hitbox_size = Vector2(85, 95)
 
 [node name="CrouchHeavyKick" type="Node" parent="Component/StateMachine/AttackStateMachine/CrouchAttack" unique_id=667788990]
 script = ExtResource("233_chk")
+move_data = ExtResource("900_14")
 
 [node name="CrouchHadoukenLight" type="Node" parent="Component/StateMachine/AttackStateMachine/CrouchAttack" unique_id=200001007]
 script = ExtResource("341_chdl")
+move_data = ExtResource("900_13")
 projectile_scene = ExtResource("196_68nro")
 
 [node name="CrouchHadoukenHeavy" type="Node" parent="Component/StateMachine/AttackStateMachine/CrouchAttack" unique_id=200001008]
 script = ExtResource("342_chdh")
+move_data = ExtResource("900_12")
 projectile_scene = ExtResource("196_68nro")
 
 [node name="CrouchTatsumakiLight" type="Node" parent="Component/StateMachine/AttackStateMachine/CrouchAttack" unique_id=200001009]
 script = ExtResource("343_cttl")
+move_data = ExtResource("900_19")
 travel_speed = 520.0
 
 [node name="CrouchTatsumakiHeavy" type="Node" parent="Component/StateMachine/AttackStateMachine/CrouchAttack" unique_id=200001010]
 script = ExtResource("344_ctth")
+move_data = ExtResource("900_18")
 travel_speed = 650.0
 
 [node name="ShoryukenFSM" type="Node" parent="Component/StateMachine/AttackStateMachine" unique_id=2063682805]
 script = ExtResource("201_vso6i")
+move_data = ExtResource("900_20")
 initial_state_name = "ShoryukenLight"
 stance_dim = "ground"
 metadata/_custom_type_script = "uid://cleae75n3lvvm"
 
 [node name="ShoryukenHeavy" type="Node" parent="Component/StateMachine/AttackStateMachine/ShoryukenFSM" unique_id=265445895]
 script = ExtResource("202_20122")
+move_data = ExtResource("900_21")
 ground_anim_frames = 3
 stance_dim = "ground"
 strength_dim = "heavy"
@@ -1870,6 +1937,7 @@ metadata/_custom_type_script = "uid://blt8hbfapgntj"
 
 [node name="ShoryukenLight" type="Node" parent="Component/StateMachine/AttackStateMachine/ShoryukenFSM" unique_id=35997739]
 script = ExtResource("203_apmd0")
+move_data = ExtResource("900_22")
 ground_anim_frames = 3
 stance_dim = "ground"
 strength_dim = "light"
