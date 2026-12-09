@@ -1,8 +1,7 @@
 class_name DodgeMove
 extends MoveComponent
 
-# Esquiva: SEM COMANDO desde a troca decidida pelo Everton (LP+LK virou dash).
-# O estado DodgeState continua existindo, mas nenhum input dispara o dodge.
+# Esquiva: LP+HK simultaneos (decisao do Everton).
 # Direção lida com LENIENCY em 3 camadas:
 #   1. Input atual segurado (caso mais comum: jogador segura direção e aperta botões).
 #   2. Tap tracker próprio — captura is_action_just_pressed("left"/"right") sem debounce,
@@ -52,7 +51,6 @@ func _physics_process(_delta: float) -> void:
 		_last_lr_tap_x = 1.0
 
 func check_execution_query(buffer: InputBuffer) -> Dictionary:
-	return {} # sem trigger (LP+LK agora e dash); ver cabecalho do arquivo
 	var fsm = null
 	if buffer.fighter:
 		fsm = buffer.fighter.get_component("StateMachine")
@@ -72,15 +70,15 @@ func check_execution_query(buffer: InputBuffer) -> Dictionary:
 		if (now - _last_dodge_start_ms) < total_lockout_ms:
 			return {}
 
-	# Trigger: LP+LK simultâneos (dentro da tolerância do interpreter).
-	if not buffer.simultaneous or not buffer.simultaneous.is_simultaneous_buffered(["punch_light", "kick_light"]):
+	# Trigger: LP+HK simultâneos (dentro da tolerância do interpreter).
+	if not buffer.simultaneous or not buffer.simultaneous.is_simultaneous_buffered(["punch_light", "kick_heavy"]):
 		return {}
 
 	# Direção: resolve com 3 camadas de leniency.
 	var dir_x: float = _resolve_dir_x(buffer)
 
 	# Consume os dois botões pra não disparar normais (LP/LK) no mesmo frame.
-	buffer.simultaneous.consume_simultaneous(["punch_light", "kick_light"])
+	buffer.simultaneous.consume_simultaneous(["punch_light", "kick_heavy"])
 
 	# Marca o início do dodge pra o cooldown contar a partir daqui.
 	_last_dodge_start_ms = now
