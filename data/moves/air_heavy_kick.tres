@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://data/moves/MoveData.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+startup_frames = 3
+active_frames = 0
+recovery_frames = 0
+animation_name = "hk_air"
+recovery_state = ""
+charge_pause_frame = -1
+anim_close = ""
+offset_close = Vector2(0, 0)
+size_close = Vector2(0, 0)
+anim_far = ""
+offset_far = Vector2(0, 0)
+size_far = Vector2(0, 0)
+hitbox_offset = Vector2(92, 48)
+hitbox_size = Vector2(105, 74)
+damage = 90
+hitstun = 0.35
+knockback = Vector2(260, 0)
+attack_level = "high"
+can_cancel_self = false
+spawn_marker_name = "ProjectileSpawn"
+spawn_marker_alt = ""
+proj_speed = 400.0
+proj_speed_y = 0.0
+proj_damage = 8
+proj_hitstun = 0.3
+proj_knockback = Vector2(260, -65)
+recovery_time = 0.0
