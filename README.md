@@ -13,6 +13,11 @@ em componentes e uma **FSM Dimensional** para os lutadores.
 - Mapa global da FSM com 64 estados por lutador.
 - Testado em Godot 4.6 headless por 600 frames, sem erro de script.
 - Testes de regressão da Fase B passando: 18 checagens, 0 falhas.
+- Fase C concluída: nomes corrigidos (DimensionalFSM, Movement, ThrowHurtBox,
+  ProximityBox) e pastas sem espaços.
+- Fase D concluída: dados dos 34 golpes em `data/moves/*.tres` (classe
+  `MoveData`); balancear é editar o `.tres` do golpe, sem tocar em código.
+- Teste da Fase D passando: 5 checagens, 0 falhas.
 
 ## Arquitetura
 
@@ -64,9 +69,11 @@ transição é permitida.
 
 ```text
 godot --headless --path . --script res://tests/test_fase_b.gd
+godot --headless --path . --script res://tests/test_fase_d.gd
 ```
 
-Saída esperada: `TESTE FASE B OK` (18 checagens, 0 falhas). Detalhes em
+Saída esperada: `TESTE FASE B OK` (18 checagens, 0 falhas) e
+`TESTE FASE D OK` (5 checagens, 0 falhas). Detalhes em
 [`tests/README.md`](tests/README.md).
 
 ## Plano de desenvolvimento
@@ -84,3 +91,7 @@ treino, conteúdo e menus, e online apenas no fim, se for objetivo.
   [`docs/assets-e-licenca.md`](docs/assets-e-licenca.md).
 - A física/colisão da Godot no núcleo dificulta replay e rollback online;
   tratar apenas se online virar objetivo.
+- Ao fechar, a Godot avisa "resources still in use at exit" (scripts com
+  referências tipadas cíclicas entre classes). Confirmado na cena principal;
+  é só aviso de saída, sem efeito no gameplay. Remover as anotações de tipo
+  reduziria o aviso, mas perderia segurança de tipos — não vale a troca.
