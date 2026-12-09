@@ -24,7 +24,7 @@ func _init() -> void:
 
 	# LK+HP -> throw
 	buf.history._add_to_buffer("kick_light")
-	buf.history._add_to_buffer("punch_light")
+	buf.history._add_to_buffer("punch_heavy")
 	var r2 = buf.check_special_moves(tags)
 	check(r2.get("query", {}).get("type", "") == "throw", "LK+HP gera throw")
 
