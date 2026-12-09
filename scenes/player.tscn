@@ -364,6 +364,9 @@
 [ext_resource type="Script" uid="uid://c6wklwvkpy8b0" path="res://components/DimensionalFSM/AttackFSM/AirAttack/AirTatsumakiLight.gd" id="325_vx1ql"]
 [ext_resource type="Script" uid="uid://di1hqfc5y7cid" path="res://components/DimensionalFSM/AttackFSM/HybridDashState.gd" id="327_xacm8"]
 [ext_resource type="Script" uid="uid://dkxnusugxcl37" path="res://components/DimensionalFSM/AttackFSM/SuperThrowState.gd" id="328_ut8wx"]
+[ext_resource type="Script" path="res://components/input/player_inputs/ThrowMove.gd" id="400_throw"]
+[ext_resource type="Script" path="res://components/DimensionalFSM/AttackFSM/NormalThrowState.gd" id="401_throw"]
+[ext_resource type="Resource" path="res://data/moves/normal_throw.tres" id="402_throw"]
 [ext_resource type="Curve" uid="uid://cwnuxus1alx2w" path="res://resources/curves/jump_ascent_curve.tres" id="330_ascent"]
 [ext_resource type="Curve" uid="uid://brhxd4dfc4rhh" path="res://resources/curves/jump_descent_curve.tres" id="331_descent"]
 [ext_resource type="Curve" uid="uid://dk4nq7bxe2wpa" path="res://resources/curves/knockback_decay_curve.tres" id="332_knockback"]
@@ -1571,15 +1574,19 @@ cooldown_msec = 100
 [node name="MeterChargeMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=180000002]
 script = ExtResource("180_mtrch")
 
-[node name="NormalMoves" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=551649016]
-script = ExtResource("174_tnpkv")
-allowed_tags = Array[String]([])
-metadata/_custom_type_script = "uid://whl713ilbnnv"
+[node name="ThrowMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=400000001]
+script = ExtResource("400_throw")
 
 [node name="DashMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=314470303]
 script = ExtResource("175_7ehci")
 buffer_window_msec = 50
 metadata/_custom_type_script = "uid://ce1in1yf174f3"
+
+[node name="NormalMoves" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=551649016]
+script = ExtResource("174_tnpkv")
+allowed_tags = Array[String]([])
+metadata/_custom_type_script = "uid://whl713ilbnnv"
+
 
 [node name="JumpMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=1108495327]
 script = ExtResource("175_j7i68")
@@ -1950,6 +1957,10 @@ metadata/_custom_type_script = "uid://di1hqfc5y7cid"
 [node name="SuperThrowState" type="Node" parent="Component/StateMachine/AttackStateMachine" unique_id=1260746901]
 script = ExtResource("328_ut8wx")
 metadata/_custom_type_script = "uid://dkxnusugxcl37"
+
+[node name="NormalThrowState" type="Node" parent="Component/StateMachine/AttackStateMachine" unique_id=400000002]
+script = ExtResource("401_throw")
+move_data = ExtResource("402_throw")
 
 [node name="HurtFSM" type="Node" parent="Component/StateMachine" unique_id=200000001]
 script = ExtResource("200_hrtfsm")
