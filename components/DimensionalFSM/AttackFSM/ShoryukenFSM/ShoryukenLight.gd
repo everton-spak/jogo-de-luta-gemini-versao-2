@@ -10,16 +10,6 @@ var _launched_up: bool = false
 var _hitbox_active: bool = false
 var _start_x: float = 0.0
 
-func _init() -> void:
-	animation_name = "shoryuken"
-	charge_pause_frame = 2 # ajusta no Inspector pra bater com o spritesheet
-	hitbox_offset = Vector2(80, -80)
-	hitbox_size = Vector2(75, 130)
-	damage = 105
-	hitstun = 0.42
-	knockback = Vector2(240, -620)
-	attack_level = "mid"
-
 func _ready() -> void:
 	type_dim = "shoryuken"
 	strength_dim = "light"

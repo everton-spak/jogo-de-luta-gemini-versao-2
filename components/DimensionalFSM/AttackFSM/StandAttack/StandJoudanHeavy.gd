@@ -11,16 +11,6 @@ var _start_x: float = 0.0
 var _stopped: bool = false
 var _anim_paused: bool = false
 
-func _init() -> void:
-	animation_name = "joudan_stand"
-	charge_pause_frame = 2
-	hitbox_offset = Vector2(100, -55)
-	hitbox_size = Vector2(90, 68)
-	damage = 130
-	hitstun = 0.42
-	knockback = Vector2(600, -240)
-	attack_level = "mid"
-
 func _ready() -> void:
 	stance_dim = "ground"
 	type_dim = "joudan"

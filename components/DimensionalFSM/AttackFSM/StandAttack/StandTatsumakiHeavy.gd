@@ -3,16 +3,6 @@ extends AttackStateBase
 
 @export var travel_speed: float = 450.0
 
-func _init() -> void:
-	animation_name = "tatsumaki"
-	charge_pause_frame = 2
-	hitbox_offset = Vector2(90, -35)
-	hitbox_size = Vector2(100, 72)
-	damage = 125
-	hitstun = 0.42
-	knockback = Vector2(420, -360)
-	attack_level = "mid"
-
 func _ready() -> void:
 	stance_dim = "ground"
 	type_dim = "tatsumaki"

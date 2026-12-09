@@ -14,6 +14,10 @@ var input_buffer: Component
 # pra HurtFSM em vez do MovementStateMachine (que ganharia o empate por ordem).
 @export_enum("any", "yes", "no") var react_dim: String = "any"
 
+@export_group("Dados do Golpe (Fase D)")
+# Se setado, os valores do .tres sobrescrevem os exports abaixo na inicialização.
+@export var move_data: MoveData
+
 @export_group("Regras de Cancelamento")
 @export var cancel_tier_dim: int = 0 # 0=Passivo, 1=Fraco, 2=Forte, 3=Especial, 4=Super
 @export var can_cancel_self: bool = false # Para Chain Combos (Rapid Fire)
@@ -75,7 +79,20 @@ var _charge_multiplier: float:
 	get:
 		return special.charge_multiplier if special else 1.0
 
+
+func _apply_move_data() -> void:
+	if not move_data: return
+	for field in ["startup_frames","active_frames","recovery_frames","animation_name",
+		"recovery_state","charge_pause_frame","anim_close","offset_close","size_close",
+		"anim_far","offset_far","size_far","hitbox_offset","hitbox_size","damage",
+		"hitstun","knockback","attack_level","can_cancel_self","spawn_marker_name",
+		"spawn_marker_alt","proj_speed","proj_speed_y","proj_damage","proj_hitstun",
+		"proj_knockback","recovery_time"]:
+		if field in self:
+			set(field, move_data.get(field))
+
 func _on_initialized() -> void:
+	_apply_move_data()
 	if not fighter:
 		var current_node = get_parent()
 		while current_node != null:

@@ -7,13 +7,6 @@ const FRAME_Y_OFFSETS: Array[float] = [27.5, 23.0, 14.9, -33.7, -24.5, -23.4, -7
 
 var _base_sprite_y: float = 0.0
 
-func _init() -> void:
-	animation_name = "hp_crouch"
-	damage = 95
-	hitstun = 0.38
-	knockback = Vector2(180, -480)
-	attack_level = "mid"
-
 func _ready() -> void:
 	stance_dim = "crouch"
 	type_dim = "punch"
