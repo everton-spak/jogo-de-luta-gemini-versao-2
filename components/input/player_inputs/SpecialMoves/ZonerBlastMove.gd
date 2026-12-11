@@ -25,5 +25,8 @@ func check_execution_query(buffer: InputBuffer) -> Dictionary:
 	var btn = _resolve_strength_button(buffer, "punch", buffer_window_msec)
 	if btn.is_empty():
 		return {}
+	if not _button_aged(buffer, btn.button):
+		return {}
 	buffer.history.consume_action(btn.button)
+	buffer.charge.consume_dir_charge("B")
 	return {"type": "hadouken", "strength": btn.strength, "stance": "ground"}

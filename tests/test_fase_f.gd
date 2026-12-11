@@ -4,6 +4,10 @@ extends SceneTree
 # dificuldade de IA em niveis, counter-hit do Zoner.
 var falhas := 0
 var total := 0
+func _add_aged(buf, action: String) -> void:
+	buf.history._add_to_buffer(action)
+	buf.history._buffer[-1]["timestamp"] = Time.get_ticks_msec() - 100
+
 func check(cond: bool, nome: String) -> void:
 	total += 1
 	print(("[OK] " if cond else "[FALHA] ") + nome)
@@ -57,7 +61,7 @@ func _init() -> void:
 	buf2.charge._dir_charge_time["B"] = 700.0
 	inp2.override_active = true
 	inp2.override_direction = Vector2(-1, 0) # P2 olha pra esquerda: frente = -x
-	buf2.history._add_to_buffer("punch_light")
+	_add_aged(buf2, "punch_light")
 	var r_blast = buf2.check_special_moves(tags)
 	check(r_blast.get("query", {}).get("type", "") == "hadouken", "charge B->F+soco gera blast do zoner")
 	# Sem carga, nao sai.
@@ -68,7 +72,7 @@ func _init() -> void:
 	# Flash: carga D pronta + Cima + chute leve (vence o pulo).
 	buf2.charge._dir_charge_time["D"] = 700.0
 	inp2.override_direction = Vector2(0, -1)
-	buf2.history._add_to_buffer("kick_light")
+	_add_aged(buf2, "kick_light")
 	var r_flash = buf2.check_special_moves(tags)
 	check(r_flash.get("query", {}).get("type", "") == "shoryuken", "charge D->U+chute gera flash do zoner")
 	inp2.override_active = false

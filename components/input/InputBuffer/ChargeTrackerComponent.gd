@@ -82,3 +82,8 @@ func is_dir_charge_ready(dir: String, msec: float) -> bool:
 # Pergunta: "Quantos milissegundos o jogador segurou o Soco Forte antes de soltar?"
 func get_button_charge_time(btn: String) -> float:
 	return _btn_charge_time.get(btn, 0.0)
+
+# Consome a carga direcional ao disparar o golpe (senao redispara na grace).
+func consume_dir_charge(dir: String) -> void:
+	_dir_charge_time[dir] = 0.0
+	_dir_drop_time[dir] = 0
