@@ -43,6 +43,12 @@ var _p2_regen_cooldown: float = 0.0
 var _p1_last_hp: int = 1000
 var _p2_last_hp: int = 1000
 
+# Hot-reload dos .tres de move data no treino: guarda o hash do conteudo de
+# cada arquivo usado e, ao detectar mudanca (salvar no editor), recarrega o
+# recurso ignorando o cache e reaplica os numeros nos estados dos lutadores.
+var _move_data_hashes: Dictionary = {}
+var _hot_reload_accum: float = 0.0
+
 func _ready() -> void:
 	_resolve_fighters()
 	await get_tree().physics_frame
@@ -105,6 +111,7 @@ func set_training_mode(enabled: bool) -> void:
 	training_mode_changed.emit(training_mode)
 	timer_changed.emit(_last_displayed_sec, training_mode)
 	if training_mode:
+		_snapshot_move_data_hashes()
 		banner_requested.emit("MODO TREINO", "Vida Regenera | Tempo Infinito (F1 pra sair)", Color(0.35, 0.9, 1.0), 1.4)
 		_heal_and_revive(fighter_p1)
 		_heal_and_revive(fighter_p2)
@@ -146,6 +153,7 @@ func _begin_round() -> void:
 	timer_changed.emit(_last_displayed_sec, training_mode)
 
 	if training_mode:
+		_snapshot_move_data_hashes()
 		banner_requested.emit("MODO TREINO", "PRATIQUE LIVREMENTE", Color(0.35, 0.9, 1.0), 1.0)
 		phase = Phase.FIGHTING
 		phase_changed.emit("FIGHTING")
@@ -221,6 +229,12 @@ func _process(delta: float) -> void:
 
 	if training_mode:
 		_tick_training_regen(delta)
+		_hot_reload_accum += delta
+		if _hot_reload_accum >= 0.5:
+			_hot_reload_accum = 0.0
+			var recarregados := reload_changed_move_data()
+			if recarregados > 0:
+				banner_requested.emit("MOVE DATA RECARREGADO", str(recarregados) + " golpe(s) atualizado(s) dos .tres", Color(0.35, 0.9, 1.0), 1.0)
 		return
 
 	_timer_accum = maxf(0.0, _timer_accum - delta)
@@ -460,3 +474,54 @@ func _get_health(f: Fighter) -> HealthComponent:
 	if not f or not is_instance_valid(f):
 		return null
 	return f.get_component("HealthComponent") as HealthComponent
+
+
+# --- Hot-reload de move data (.tres) no modo treino ---
+
+func _collect_move_states() -> Array:
+	var states: Array = []
+	for f in [fighter_p1, fighter_p2]:
+		if f:
+			_collect_move_states_from(f, states)
+	return states
+
+func _collect_move_states_from(node: Node, states: Array) -> void:
+	if node is State and (node as State).move_data:
+		states.append(node)
+	for child in node.get_children():
+		_collect_move_states_from(child, states)
+
+func _move_data_file_hash(path: String) -> int:
+	if not FileAccess.file_exists(path):
+		return 0
+	return FileAccess.get_file_as_string(path).hash()
+
+func _snapshot_move_data_hashes() -> void:
+	_move_data_hashes.clear()
+	for state in _collect_move_states():
+		var path: String = state.move_data.resource_path
+		if path != "" and not _move_data_hashes.has(path):
+			_move_data_hashes[path] = _move_data_file_hash(path)
+
+# Recarrega os .tres cujo conteudo mudou desde o ultimo snapshot e reaplica
+# os numeros nos estados. Retorna quantos estados foram atualizados.
+func reload_changed_move_data() -> int:
+	var atualizados := 0
+	var recarregados: Dictionary = {}
+	for state in _collect_move_states():
+		var path: String = state.move_data.resource_path
+		if path == "":
+			continue
+		var hash_atual := _move_data_file_hash(path)
+		if _move_data_hashes.get(path, 0) == hash_atual:
+			continue
+		if not recarregados.has(path):
+			recarregados[path] = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		var novo = recarregados[path]
+		if novo:
+			state.move_data = novo
+			state._apply_move_data()
+			atualizados += 1
+	for path in recarregados:
+		_move_data_hashes[path] = _move_data_file_hash(path)
+	return atualizados

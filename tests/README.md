@@ -33,3 +33,11 @@ Se algo quebrar, o teste lista as falhas e sai com código 1.
 Em 8 de dezembro de 2026, rodando numa cópia da versão 2 com Godot 4.6
 headless: **18 checagens, 0 falhas, TESTE FASE B OK**. Restaram apenas os
 avisos já conhecidos de recursos ainda em uso ao fechar.
+
+## Hot-reload de move data
+
+`test_hot_reload.gd` (7 checagens): no modo treino, editar e salvar um
+`.tres` em `data/moves/` reaplica os números nos estados dos dois
+lutadores sem reiniciar a cena (polling de hash a cada 0,5 s no
+MatchManager). Rode com
+`godot --headless --path . --script res://tests/test_hot_reload.gd`.
