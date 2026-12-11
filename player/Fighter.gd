@@ -3,6 +3,14 @@ extends CharacterBody2D
 
 @export var target_fighter: CharacterBody2D
 
+# Fase F: personagem aplicado (CharacterData). Default "balanced" pra
+# qualquer cena/teste que nao passe pela selecao continuar igual.
+var character_data: CharacterData = null
+var character_id: String = "balanced"
+var _original_move_data: Dictionary = {}
+var _base_sprite_modulate: Color = Color.WHITE
+var _base_sprite_captured: bool = false
+
 # VERIFIQUE O NOME DO SEU NÓ (Se é $Component ou $ComponentManager)
 @onready var component_manager: Component = $Component
 @onready var root_fsm: StateMachine = $Component/StateMachine
@@ -144,6 +152,49 @@ func _resolve_pushbox_separation() -> void:
 
 	global_position.x = new_self_x
 	target_fighter.global_position.x = new_opp_x
+
+# ==========================================
+# Fase F: aplicar personagem (CharacterData)
+# ==========================================
+# Troca identidade sem trocar de cena: cor do sprite, move_data dos
+# estados listados em move_data_overrides (restaurando os originais ao
+# voltar pro personagem sem overrides) e o id que gateia os moves
+# exclusivos no InputBuffer. Nao mexe em vida/velocidade/numeros base.
+func apply_character(data: CharacterData) -> void:
+	if data == null:
+		return
+	character_data = data
+	character_id = data.character_id
+	var sprite := get_node_or_null("AnimatedSprite2D") as CanvasItem
+	if sprite:
+		if not _base_sprite_captured:
+			_base_sprite_modulate = sprite.self_modulate
+			_base_sprite_captured = true
+		sprite.self_modulate = _base_sprite_modulate * data.tint
+	_apply_move_data_overrides(data.move_data_overrides)
+
+func _apply_move_data_overrides(overrides: Dictionary) -> void:
+	var states: Array = []
+	_collect_states(self, states)
+	for state in states:
+		var state_name := String(state.name)
+		if not _original_move_data.has(state_name):
+			_original_move_data[state_name] = state.move_data
+		var target_path := String(overrides.get(state_name, ""))
+		if target_path != "":
+			var novo := load(target_path) as MoveData
+			if novo and state.move_data != novo:
+				state.move_data = novo
+				state._apply_move_data()
+		elif state.move_data != _original_move_data[state_name]:
+			state.move_data = _original_move_data[state_name]
+			state._apply_move_data()
+
+func _collect_states(node: Node, out: Array) -> void:
+	if node is State:
+		out.append(node)
+	for child in node.get_children():
+		_collect_states(child, out)
 
 # ==========================================
 # 🌉 A PONTE PARA OS COMPONENTES

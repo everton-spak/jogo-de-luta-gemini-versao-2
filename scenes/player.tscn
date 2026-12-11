@@ -349,6 +349,8 @@
 [ext_resource type="Script" uid="uid://4w2rkwj5yqgp" path="res://components/input/player_inputs/SpecialMoves/TatsumakiMove.gd" id="285_oj8r5"]
 [ext_resource type="Script" uid="uid://b6xdnoff57bxa" path="res://components/general_components/VfxComponent.gd" id="287_1s6u8"]
 [ext_resource type="Script" uid="uid://c1860yjj5tve0" path="res://components/input/player_inputs/DodgeMove.gd" id="287_keydj"]
+[ext_resource type="Script" path="res://components/input/player_inputs/SpecialMoves/ZonerBlastMove.gd" id="500_zblast"]
+[ext_resource type="Script" path="res://components/input/player_inputs/SpecialMoves/ZonerFlashMove.gd" id="501_zflash"]
 [ext_resource type="Script" uid="uid://dpgrfl4w5gwr2" path="res://components/DimensionalFSM/AttackFSM/AirAttack/AirHadoukenHeavy.gd" id="296_pwf66"]
 [ext_resource type="Script" uid="uid://dd0lt2echmkno" path="res://components/DimensionalFSM/MovementFSM/StandMovement/DodgeState.gd" id="296_xmk2m"]
 [ext_resource type="Script" uid="uid://do45n6dq681s4" path="res://components/DimensionalFSM/AttackFSM/AirAttack/AirHadoukenLight.gd" id="297_v5rjw"]
@@ -1553,18 +1555,22 @@ metadata/_custom_type_script = "uid://c6720mxgxxvro"
 
 [node name="ShoryukenMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=908114497]
 script = ExtResource("175_dygpo")
+required_character = "balanced"
 buffer_window_msec = 600
 metadata/_custom_type_script = "uid://dcmj86mugorr0"
 
 [node name="HadoukenMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=1540032755]
 script = ExtResource("175_wvc5d")
+required_character = "balanced"
 metadata/_custom_type_script = "uid://dmh7xqhxvmx7s"
 
 [node name="JoudanMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=576257823]
 script = ExtResource("194_w5oev")
+required_character = "balanced"
 
 [node name="TatsumakiMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=285840771]
 script = ExtResource("285_oj8r5")
+required_character = "balanced"
 metadata/_custom_type_script = "uid://4w2rkwj5yqgp"
 
 [node name="DodgeMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=237919334]
@@ -1581,6 +1587,14 @@ script = ExtResource("400_throw")
 script = ExtResource("175_7ehci")
 buffer_window_msec = 50
 metadata/_custom_type_script = "uid://ce1in1yf174f3"
+
+[node name="ZonerBlastMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=500000001]
+script = ExtResource("500_zblast")
+required_character = "zoner"
+
+[node name="ZonerFlashMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=500000002]
+script = ExtResource("501_zflash")
+required_character = "zoner"
 
 [node name="NormalMoves" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=551649016]
 script = ExtResource("174_tnpkv")

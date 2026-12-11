@@ -48,3 +48,14 @@ MatchManager). Rode com
 controlando o oponente (Player1 fica parado) e F6 reproduz a sequencia
 em loop via override, pra treinar defesa/punicao. Rode com
 `godot --headless --path . --script res://tests/test_dummy_record.gd`.
+
+## Fase F (blueprint FightingChampion)
+
+`test_fase_f.gd` (31 checagens): CharacterData em `data/characters/`
+(mistura Zoner/Grappler/Rushdown soma 1.0, triangulo de vantagem no dano,
+espelho = 1.0), segundo personagem Zoner de charge (Tras->Frente+soco =
+blast, Baixo->Cima+chute = flash, counter-hit x1,5; HK+HP continua charge
+de medidor), selecao de personagem ao abrir (A/D escolhe, Enter luta,
+F8 reabre; F1 treino direto da selecao) e dificuldade da IA em niveis
+(F7 alterna Facil/Normal/Dificil; Normal = numeros anteriores). Rode com
+`godot --headless --path . --script res://tests/test_fase_f.gd`.

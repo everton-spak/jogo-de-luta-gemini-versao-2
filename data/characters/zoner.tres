@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://data/characters/CharacterData.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+character_id = "zoner"
+display_name = "Zoner"
+zoner_mix = 0.7
+grappler_mix = 0.1
+rushdown_mix = 0.2
+counter_hit_multiplier = 1.5
+tint = Color(0.55, 1, 0.6, 1)
+move_data_overrides = {
+"StandHadoukenLight": "res://data/moves/zoner_blast_light.tres",
+"StandHadoukenHeavy": "res://data/moves/zoner_blast_heavy.tres",
+"CrouchHadoukenLight": "res://data/moves/zoner_blast_light.tres",
+"CrouchHadoukenHeavy": "res://data/moves/zoner_blast_heavy.tres",
+"AirHadoukenLight": "res://data/moves/zoner_blast_light.tres",
+"AirHadoukenHeavy": "res://data/moves/zoner_blast_heavy.tres",
+"ShoryukenLight": "res://data/moves/zoner_flash_light.tres",
+"ShoryukenHeavy": "res://data/moves/zoner_flash_heavy.tres"
+}

@@ -1,0 +1,49 @@
+class_name CharacterData
+extends Resource
+
+# Dados de um personagem (Fase F, blueprint do FightingChampion).
+# Um .tres por personagem nesta pasta. A mistura de arquetipos
+# (Zoner/Grappler/Rushdown) soma 1.0 e alimenta o triangulo de vantagem
+# aplicado no dano (HurtboxComponent): Zoner > Rushdown > Grappler > Zoner.
+# Espelho (mesma mistura dos dois lados) = multiplicador 1.0, sem mudanca.
+
+@export var character_id: String = "balanced"
+@export var display_name: String = "Equilibrado"
+
+@export_group("Mistura de arquetipos (soma 1.0)")
+@export_range(0.0, 1.0) var zoner_mix: float = 0.34
+@export_range(0.0, 1.0) var grappler_mix: float = 0.33
+@export_range(0.0, 1.0) var rushdown_mix: float = 0.33
+
+@export_group("Identidade")
+# 1.0 = sem counter-hit especial. Zoner usa 1.5 (blueprint).
+@export var counter_hit_multiplier: float = 1.0
+# Cor aplicada sobre o sprite (multiplica a cor base da cena).
+@export var tint: Color = Color.WHITE
+# Nome do estado -> caminho do .tres que substitui o move_data original
+# quando este personagem e aplicado (Fighter.apply_character).
+@export var move_data_overrides: Dictionary = {}
+
+# Quanto o triangulo pesa no dano: vantagem liquida maxima teorica e 1.0
+# (arquetipo puro contra o arquetipo que ele vence), entao o teto e +50%.
+const TRIANGLE_WEIGHT: float = 0.5
+
+func mix_sum() -> float:
+	return zoner_mix + grappler_mix + rushdown_mix
+
+# Vantagem bruta deste personagem sobre o oponente (0..1), pelo triangulo
+# Zoner > Rushdown > Grappler > Zoner, ponderada pelas misturas.
+func advantage_over(other: CharacterData) -> float:
+	if other == null:
+		return 0.0
+	return zoner_mix * other.rushdown_mix \
+		+ rushdown_mix * other.grappler_mix \
+		+ grappler_mix * other.zoner_mix
+
+# Multiplicador de dano deste personagem atacando o oponente.
+# Liquido: vantagem minha menos vantagem dele. Espelho = 1.0 exato.
+func damage_multiplier_vs(other: CharacterData) -> float:
+	if other == null:
+		return 1.0
+	var net := advantage_over(other) - other.advantage_over(self)
+	return 1.0 + TRIANGLE_WEIGHT * net

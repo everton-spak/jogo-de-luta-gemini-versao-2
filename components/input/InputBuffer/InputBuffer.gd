@@ -76,6 +76,13 @@ func _evaluate_moves_recursively(node_to_search: Node, tags: Array[String]) -> D
 			ordered_list.insert(0, child)
 		else:
 			ordered_list.append(child)
+	# Fase F: o flash do Zoner (charge Baixo -> Cima+chute) precisa vencer
+	# o JumpMove, senao Cima+chute sempre vira pulo. So dispara com a
+	# carga pronta, entao nao rouba pulos normais.
+	for child in ordered_list.duplicate():
+		if child.name == "ZonerFlashMove":
+			ordered_list.erase(child)
+			ordered_list.insert(0, child)
 			
 	for child in ordered_list:
 		# Se for um golpe (MoveComponent ou herdeiro)
@@ -93,6 +100,12 @@ func _evaluate_moves_recursively(node_to_search: Node, tags: Array[String]) -> D
 	return {}
 
 func _check_tags(move: MoveComponent, current_tags: Array[String]) -> bool:
+	# Fase F: move exclusivo de personagem (ex.: charge so do Zoner,
+	# motions so do Equilibrado).
+	if move.required_character != "":
+		var cid := String(fighter.get("character_id")) if fighter else ""
+		if cid != move.required_character:
+			return false
 	if move.allowed_tags.is_empty(): return true
 	for t in current_tags:
 		if t in move.allowed_tags: return true

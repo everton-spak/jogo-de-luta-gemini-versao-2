@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://data/characters/CharacterData.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+character_id = "balanced"
+display_name = "Equilibrado"
+zoner_mix = 0.3
+grappler_mix = 0.2
+rushdown_mix = 0.5
+counter_hit_multiplier = 1.0
+tint = Color(1, 1, 1, 1)
+move_data_overrides = {}

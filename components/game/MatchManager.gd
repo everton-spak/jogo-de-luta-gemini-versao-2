@@ -9,6 +9,7 @@ signal wins_changed(p1_wins: int, p2_wins: int)
 signal training_mode_changed(enabled: bool)
 
 enum Phase {
+	SELECT,
 	INTRO,
 	FIGHTING,
 	ROUND_OVER,
@@ -22,11 +23,22 @@ enum Phase {
 @export var p1_spawn_pos: Vector2 = Vector2(550.0, 920.0)
 @export var p2_spawn_pos: Vector2 = Vector2(1370.0, 920.0)
 
-var phase: Phase = Phase.INTRO
+var phase: Phase = Phase.SELECT
 var current_round: int = 1
 var p1_wins: int = 0
 var p2_wins: int = 0
 var training_mode: bool = false
+
+# Fase F: selecao de personagem (menu titulo simples no banner).
+# P1 escolhe com A/D ou setas e confirma com Enter; o oponente fica com
+# o outro personagem. F8 reabre a selecao. Dados em data/characters/.
+const CHARACTER_PATHS := [
+	"res://data/characters/balanced.tres",
+	"res://data/characters/zoner.tres",
+]
+var _characters: Array = []
+var p1_character_index: int = 0
+var ai_level: int = 1 # 0 Facil, 1 Normal, 2 Dificil (F7 alterna)
 
 # Fase E: dummy de treino (F2 alterna parado/bloqueando/desligado),
 # reset de posição (F3) e IA no oponente (F4).
@@ -64,7 +76,9 @@ func _ready() -> void:
 	if not is_inside_tree():
 		return
 	_connect_fighter_signals()
-	start_new_match()
+	_load_characters()
+	_apply_selected_characters()
+	_enter_select()
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
@@ -95,7 +109,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var key := (event as InputEventKey).physical_keycode
-	if key == KEY_R:
+	if phase == Phase.SELECT and key in [KEY_A, KEY_LEFT]:
+		select_character(p1_character_index - 1)
+	elif phase == Phase.SELECT and key in [KEY_D, KEY_RIGHT]:
+		select_character(p1_character_index + 1)
+	elif phase == Phase.SELECT and key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		confirm_selection()
+	elif key == KEY_F8 and not training_mode:
+		_sequence_token += 1
+		Engine.time_scale = 1.0
+		_reset_fighters_for_round()
+		_enter_select()
+	elif key == KEY_F7:
+		ai_level = (ai_level + 1) % 3
+		if _ai == null:
+			_ai = AIInputComponent.new()
+		var nome := _ai.apply_level(ai_level)
+		banner_requested.emit("IA: " + nome, "F7 alterna dificuldade | F4 liga/desliga IA", Color(0.35, 0.9, 1.0), 1.0)
+	elif key == KEY_R and phase != Phase.SELECT:
 		start_new_match()
 	elif (key == KEY_ENTER or key == KEY_KP_ENTER) and phase == Phase.MATCH_OVER:
 		start_new_match()
@@ -124,6 +155,64 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not ai_enabled:
 			_clear_opponent_override()
 
+# --- Fase F: selecao de personagem / menu titulo ---
+
+func _load_characters() -> void:
+	_characters.clear()
+	for path in CHARACTER_PATHS:
+		var data := load(path) as CharacterData
+		if data:
+			_characters.append(data)
+
+func p2_character_index() -> int:
+	return 1 - p1_character_index if _characters.size() > 1 else 0
+
+func _apply_selected_characters() -> void:
+	if _characters.is_empty():
+		return
+	if fighter_p1:
+		fighter_p1.apply_character(_characters[p1_character_index])
+	if fighter_p2:
+		fighter_p2.apply_character(_characters[p2_character_index()])
+	if _ai:
+		_ai.character_id = fighter_p2.character_id if fighter_p2 else "balanced"
+
+func _enter_select() -> void:
+	phase = Phase.SELECT
+	phase_changed.emit("SELECT")
+	_freeze_fighter(fighter_p1)
+	_freeze_fighter(fighter_p2)
+	_show_select_banner()
+
+func _freeze_fighter(f: Fighter) -> void:
+	var inp = f.get_component("InputComponent") if f else null
+	if inp:
+		inp.override_active = true
+		inp.override_direction = Vector2.ZERO
+		inp.override_just_pressed = ""
+
+func _show_select_banner() -> void:
+	if _characters.is_empty():
+		return
+	var p1_nome: String = _characters[p1_character_index].display_name
+	var p2_nome: String = _characters[p2_character_index()].display_name
+	banner_requested.emit("JOGO DE LUTA",
+		"P1: %s  vs  %s  |  A/D escolhe, ENTER luta, F1 treino" % [p1_nome, p2_nome],
+		Color(1.0, 0.85, 0.25), 999.0)
+
+func select_character(index: int) -> void:
+	if _characters.is_empty():
+		return
+	p1_character_index = wrapi(index, 0, _characters.size())
+	_apply_selected_characters()
+	if phase == Phase.SELECT:
+		_show_select_banner()
+
+func confirm_selection() -> void:
+	_clear_fighter_override(fighter_p1)
+	_clear_opponent_override()
+	start_new_match()
+
 func set_training_mode(enabled: bool) -> void:
 	training_mode = enabled
 	training_mode_changed.emit(training_mode)
@@ -133,7 +222,10 @@ func set_training_mode(enabled: bool) -> void:
 		banner_requested.emit("MODO TREINO", "Vida Regenera | Tempo Infinito (F1 pra sair)", Color(0.35, 0.9, 1.0), 1.4)
 		_heal_and_revive(fighter_p1)
 		_heal_and_revive(fighter_p2)
-		if phase == Phase.MATCH_OVER or phase == Phase.ROUND_OVER:
+		if phase == Phase.SELECT:
+			_clear_fighter_override(fighter_p1)
+			_clear_opponent_override()
+		if phase == Phase.MATCH_OVER or phase == Phase.ROUND_OVER or phase == Phase.SELECT:
 			_sequence_token += 1
 			Engine.time_scale = 1.0
 			phase = Phase.FIGHTING
@@ -245,6 +337,8 @@ func _tick_ai() -> void:
 		return
 	if _ai == null:
 		_ai = AIInputComponent.new()
+		_ai.apply_level(ai_level)
+	_ai.character_id = fighter_p2.character_id
 	var dist := absf(fighter_p2.global_position.x - fighter_p1.global_position.x)
 	var facing := signf(fighter_p1.global_position.x - fighter_p2.global_position.x)
 	var attacking := false

@@ -16,6 +16,28 @@ extends Component
 @export var block_chance: float = 0.6
 @export var special_chance: float = 0.35
 @export var decision_interval_frames: int = 18
+# Fase F: agressividade (chance de atacar de perto) e personagem da IA.
+# Defaults = comportamento atual (nivel Normal); apply_level muda.
+@export var aggression: float = 1.0
+var character_id: String = "balanced"
+var level: int = 1 # 0 Facil, 1 Normal, 2 Dificil
+
+const LEVELS := [
+	{"nome": "FACIL", "interval": 42, "block": 0.3, "special": 0.15, "aggression": 0.45},
+	{"nome": "NORMAL", "interval": 18, "block": 0.6, "special": 0.35, "aggression": 1.0},
+	{"nome": "DIFICIL", "interval": 8, "block": 0.85, "special": 0.55, "aggression": 1.0},
+]
+
+# Dificuldade parametrizada (blueprint: reacao 1,0s->0,2s, agressividade
+# 0,3->0,9). Normal reproduz exatamente os numeros de antes da Fase F.
+func apply_level(novo_level: int) -> String:
+	level = clampi(novo_level, 0, LEVELS.size() - 1)
+	var cfg: Dictionary = LEVELS[level]
+	decision_interval_frames = int(cfg["interval"])
+	block_chance = float(cfg["block"])
+	special_chance = float(cfg["special"])
+	aggression = float(cfg["aggression"])
+	return String(cfg["nome"])
 
 var _cooldown: int = 0
 var _motion_queue: Array = []
@@ -32,13 +54,25 @@ func decide(distance: float, facing: float, target_attacking: bool) -> Dictionar
 		return {"direction": Vector2(-facing, 0), "action": ""}
 	if distance > far_range:
 		if _rng.randf() < special_chance:
+			if character_id == "zoner":
+				_queue_zoner_blast(facing)
+				return {"direction": Vector2(-facing, 0), "action": ""}
 			_queue_hadouken(facing)
 			return {"direction": Vector2(0, 1), "action": ""}
 		return {"direction": Vector2(facing, 0), "action": ""}
 	if distance > close_range:
 		return {"direction": Vector2(facing, 0), "action": ""}
+	if _rng.randf() >= aggression:
+		return {"direction": Vector2(-facing, 0), "action": ""}
 	var action := "punch_light" if _rng.randf() < 0.6 else "kick_light"
 	return {"direction": Vector2.ZERO, "action": action}
+
+# Zoner da IA: segura Tras o bastante pra carga (600ms) e solta Frente+soco.
+func _queue_zoner_blast(facing: float) -> void:
+	_motion_queue.clear()
+	for i in 42:
+		_motion_queue.append([Vector2(-facing, 0), ""])
+	_motion_queue.append([Vector2(facing, 0), "punch_light"])
 
 func _queue_hadouken(facing: float) -> void:
 	_motion_queue = [

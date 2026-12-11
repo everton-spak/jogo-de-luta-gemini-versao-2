@@ -4,6 +4,9 @@ extends Component
 @export_group("Configurações de Estado")
 @export var target_state_name: String
 @export var allowed_tags: Array[String] = ["Grounded"]
+# Fase F: se setado, o move so existe pro personagem com este id
+# (CharacterData.character_id). Vazio = todos os personagens.
+@export var required_character: String = ""
 # Janela de tempo (ms) para detectar a sequência deste golpe. 0 = usa o global
 @export var buffer_window_msec: int = 0
 

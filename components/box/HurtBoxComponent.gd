@@ -8,6 +8,11 @@ extends BoxComponent
 # A query SEMPRE inclui "react": "yes" pra rotear pra HurtFSM em vez de
 # MovementStateMachine (que ganharia o empate por ordem na cena).
 
+# Fase F: ultimo multiplicador aplicado (triangulo x counter-hit) e se
+# o ultimo hit foi counter — lidos por teste/debug.
+var last_damage_multiplier: float = 1.0
+var last_counter_hit: bool = false
+
 func _on_initialized() -> void:
 	super._on_initialized()
 	if area_2d and not area_2d.area_entered.is_connected(_on_area_entered):
@@ -99,6 +104,23 @@ func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null) -> bool
 			combo_manager.reset_combo()
 		if not is_blocking and combo_manager.has_method("process_hit"):
 			final_damage = int(combo_manager.process_hit(hit_node.damage))
+
+	# PASSO 3.5 (Fase F): triangulo de arquetipos + counter-hit.
+	# Espelho/sem CharacterData = 1.0 (numeros atuais intactos).
+	# Counter-hit: acertar o defensor durante o ataque dele, se o
+	# personagem atacante tiver counter_hit_multiplier > 1 (Zoner: 1.5).
+	last_damage_multiplier = 1.0
+	last_counter_hit = false
+	var atk_data = hit_node.fighter.get("character_data") if hit_node.fighter else null
+	var def_data = fighter.get("character_data")
+	if atk_data and def_data:
+		last_damage_multiplier = atk_data.damage_multiplier_vs(def_data)
+	if not is_blocking and atk_data and atk_data.counter_hit_multiplier > 1.0 \
+			and "Attacking" in tags:
+		last_counter_hit = true
+		last_damage_multiplier *= atk_data.counter_hit_multiplier
+	if last_damage_multiplier != 1.0 and final_damage > 0:
+		final_damage = maxi(1, int(round(final_damage * last_damage_multiplier)))
 
 	# PASSO 4: Direção do hit (pra espelhar knockback corretamente).
 	var src_x: float = hit_area.global_position.x if hit_area else fighter.global_position.x
