@@ -350,6 +350,12 @@
 [ext_resource type="Script" uid="uid://b6xdnoff57bxa" path="res://components/general_components/VfxComponent.gd" id="287_1s6u8"]
 [ext_resource type="Script" uid="uid://c1860yjj5tve0" path="res://components/input/player_inputs/DodgeMove.gd" id="287_keydj"]
 [ext_resource type="Script" path="res://components/input/player_inputs/SpecialMoves/ZonerBlastMove.gd" id="500_zblast"]
+[ext_resource type="Script" path="res://components/input/player_inputs/AirDashMove.gd" id="600_airdash"]
+[ext_resource type="Script" path="res://components/input/player_inputs/WallJumpMove.gd" id="601_wjump"]
+[ext_resource type="Script" path="res://components/input/player_inputs/WallClingMove.gd" id="602_wcling"]
+[ext_resource type="Script" path="res://components/DimensionalFSM/MovementFSM/AirMovement/AirDashState.gd" id="603_adstate"]
+[ext_resource type="Script" path="res://components/DimensionalFSM/MovementFSM/AirMovement/WallClingState.gd" id="604_wcstate"]
+[ext_resource type="Script" path="res://components/DimensionalFSM/MovementFSM/AirMovement/WallJumpState.gd" id="605_wjstate"]
 [ext_resource type="Script" path="res://components/input/player_inputs/SpecialMoves/ZonerFlashMove.gd" id="501_zflash"]
 [ext_resource type="Script" uid="uid://dpgrfl4w5gwr2" path="res://components/DimensionalFSM/AttackFSM/AirAttack/AirHadoukenHeavy.gd" id="296_pwf66"]
 [ext_resource type="Script" uid="uid://dd0lt2echmkno" path="res://components/DimensionalFSM/MovementFSM/StandMovement/DodgeState.gd" id="296_xmk2m"]
@@ -1588,6 +1594,15 @@ script = ExtResource("175_7ehci")
 buffer_window_msec = 50
 metadata/_custom_type_script = "uid://ce1in1yf174f3"
 
+[node name="WallJumpMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=600000001]
+script = ExtResource("601_wjump")
+
+[node name="AirDashMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=600000002]
+script = ExtResource("600_airdash")
+
+[node name="WallClingMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=600000003]
+script = ExtResource("602_wcling")
+
 [node name="ZonerBlastMove" type="Node" parent="Component/InputBufferComponent/MoveList" unique_id=500000001]
 script = ExtResource("500_zblast")
 required_character = "zoner"
@@ -1737,6 +1752,24 @@ descent_curve = ExtResource("331_descent")
 stance_dim = "air"
 strength_dim = "none"
 metadata/_custom_type_script = "uid://c54t8x2tp3yed"
+
+[node name="AirDashState" type="Node" parent="Component/StateMachine/MovementStateMachine/AirMovement" unique_id=600000004]
+script = ExtResource("603_adstate")
+stance_dim = "air"
+strength_dim = "none"
+type_dim = "air_dash"
+
+[node name="WallClingState" type="Node" parent="Component/StateMachine/MovementStateMachine/AirMovement" unique_id=600000005]
+script = ExtResource("604_wcstate")
+stance_dim = "air"
+strength_dim = "none"
+type_dim = "wall_cling"
+
+[node name="WallJumpState" type="Node" parent="Component/StateMachine/MovementStateMachine/AirMovement" unique_id=600000006]
+script = ExtResource("605_wjstate")
+stance_dim = "air"
+strength_dim = "none"
+type_dim = "wall_jump"
 
 [node name="CrouchMovement" type="Node" parent="Component/StateMachine/MovementStateMachine" unique_id=1761086062]
 script = ExtResource("187_r7b2j")

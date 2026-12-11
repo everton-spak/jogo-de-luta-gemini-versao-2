@@ -59,3 +59,11 @@ de medidor), selecao de personagem ao abrir (A/D escolhe, Enter luta,
 F8 reabre; F1 treino direto da selecao) e dificuldade da IA em niveis
 (F7 alterna Facil/Normal/Dificil; Normal = numeros anteriores). Rode com
 `godot --headless --path . --script res://tests/test_fase_f.gd`.
+
+## Wall cling/jump e air dash (blueprint Fase F, item 3)
+
+`test_wall_airdash.gd` (18 checagens): LP+LK no ar = air dash (uma vez
+por pulo, reseta ao pousar; LP+LK no chao continua dash), segurar em
+direcao a parede no ar = wall cling breve deslizando, Cima+longe da
+parede = wall jump pra fora do canto. Vale pros dois personagens. Rode
+com `godot --headless --path . --script res://tests/test_wall_airdash.gd`.

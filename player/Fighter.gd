@@ -17,6 +17,19 @@ var _base_sprite_captured: bool = false
 
 const ARENA_MIN_X: float = 45.0
 const ARENA_MAX_X: float = 1875.0
+
+# Blueprint Fase F: air dash e wall cling, uma vez por tempo no ar.
+var air_dash_used: bool = false
+var wall_cling_used: bool = false
+
+# Lado da parede do cenario encostada: -1 esquerda, +1 direita, 0 nenhuma.
+# Paredes fisicas em x=0/1920; corpo do lutador para perto de 45/1875.
+func wall_side() -> float:
+	if global_position.x <= ARENA_MIN_X + 55.0:
+		return -1.0
+	if global_position.x >= ARENA_MAX_X - 55.0:
+		return 1.0
+	return 0.0
 const PUSHBOX_MIN_DIST: float = 110.0
 const PUSHBOX_MAX_VERT_DIST: float = 240.0
 
@@ -65,6 +78,11 @@ func _physics_process(delta: float) -> void:
 	# 🚨 TRAVA DE SEGURANÇA: Se ainda não carregou, ignora a física!
 	if not _is_ready_to_fight:
 		return
+
+	# Pousou: air dash e wall cling disponiveis de novo no proximo pulo.
+	if is_on_floor():
+		air_dash_used = false
+		wall_cling_used = false
 
 	# CAPTURA SÍNCRONA: garante que o histórico tem os inputs deste frame ANTES
 	# da FSM rodar. Roda mesmo durante hitstop pra não perder inputs bufferizados.
