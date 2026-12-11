@@ -41,3 +41,10 @@ avisos já conhecidos de recursos ainda em uso ao fechar.
 lutadores sem reiniciar a cena (polling de hash a cada 0,5 s no
 MatchManager). Rode com
 `godot --headless --path . --script res://tests/test_hot_reload.gd`.
+
+## Gravacao do dummy
+
+`test_dummy_record.gd` (8 checagens): no treino, F5 grava inputs
+controlando o oponente (Player1 fica parado) e F6 reproduz a sequencia
+em loop via override, pra treinar defesa/punicao. Rode com
+`godot --headless --path . --script res://tests/test_dummy_record.gd`.

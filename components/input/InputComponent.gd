@@ -13,6 +13,10 @@ var override_active: bool = false
 var override_direction: Vector2 = Vector2.ZERO
 var override_just_pressed: String = ""
 var override_held: String = ""
+# Gravacao do dummy: varios botoes no mesmo frame (compostos) e releases.
+var override_just_pressed_list: Array = []
+var override_held_list: Array = []
+var override_just_released_list: Array = []
 
 # Retorna a direção pura apertada no D-Pad ou Analógico
 func get_movement_direction() -> Vector2:
@@ -31,6 +35,9 @@ func get_movement_direction() -> Vector2:
 # Verifica se o botão acabou de ser pressionado neste exato frame
 func is_action_just_pressed(action_name: String) -> bool:
 	if override_active:
+		if action_name in override_just_pressed_list:
+			override_just_pressed_list.erase(action_name)
+			return true
 		if override_just_pressed == action_name:
 			override_just_pressed = ""
 			return true
@@ -40,11 +47,14 @@ func is_action_just_pressed(action_name: String) -> bool:
 # Verifica se o botão está sendo segurado (útil caso queira criar mecânicas de pulo maior se segurar o botão)
 func is_action_pressed(action_name: String) -> bool:
 	if override_active:
-		return override_held == action_name or override_just_pressed == action_name
+		return action_name in override_held_list or action_name in override_just_pressed_list or override_held == action_name or override_just_pressed == action_name
 	return Input.is_action_pressed(player_prefix + action_name)
 	
 # Verifica se o botão acabou de ser solto (útil para golpes de "Negative Edge", como o soco do Balrog/Zato)
 func is_action_just_released(action_name: String) -> bool:
 	if override_active:
+		if action_name in override_just_released_list:
+			override_just_released_list.erase(action_name)
+			return true
 		return false
 	return Input.is_action_just_released(player_prefix + action_name)

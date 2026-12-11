@@ -32,6 +32,14 @@ var training_mode: bool = false
 # reset de posição (F3) e IA no oponente (F4).
 var dummy_mode: int = 0 # 0=desligado, 1=parado, 2=bloqueando
 var ai_enabled: bool = false
+
+# Gravacao/reproducao de inputs do dummy (F5 grava controlando o oponente,
+# F6 reproduz em loop). Cada frame: {dir, pressed, held, released}.
+const DUMMY_BUTTONS := ["punch_light", "punch_heavy", "kick_light", "kick_heavy"]
+var dummy_recording: bool = false
+var dummy_playing: bool = false
+var dummy_record_frames: Array = []
+var dummy_play_index: int = 0
 var _ai: AIInputComponent = null
 
 var _timer_accum: float = 99.0
@@ -100,6 +108,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_apply_dummy_override()
 	elif key == KEY_F3 and training_mode:
 		reset_positions()
+	elif key == KEY_F5 and training_mode:
+		if dummy_recording:
+			stop_dummy_recording()
+		else:
+			start_dummy_recording()
+	elif key == KEY_F6 and training_mode:
+		if dummy_playing:
+			stop_dummy_playback()
+		else:
+			start_dummy_playback()
 	elif key == KEY_F4:
 		ai_enabled = not ai_enabled
 		banner_requested.emit("IA: " + ("LIGADA" if ai_enabled else "DESLIGADA"), "F4 alterna", Color(0.35, 0.9, 1.0), 1.0)
@@ -122,6 +140,11 @@ func set_training_mode(enabled: bool) -> void:
 			phase_changed.emit("FIGHTING")
 	else:
 		dummy_mode = 0
+		dummy_recording = false
+		dummy_playing = false
+		dummy_record_frames.clear()
+		dummy_play_index = 0
+		_clear_fighter_override(fighter_p1)
 		_clear_opponent_override()
 		start_new_match()
 
@@ -169,7 +192,11 @@ func _begin_round() -> void:
 	phase_changed.emit("FIGHTING")
 
 func _physics_process(_delta: float) -> void:
-	if training_mode and dummy_mode != 0:
+	if training_mode and dummy_recording:
+		record_dummy_frame(_capture_p1_frame())
+	elif training_mode and dummy_playing:
+		playback_dummy_tick()
+	elif training_mode and dummy_mode != 0:
 		_apply_dummy_override()
 	elif ai_enabled and phase == Phase.FIGHTING:
 		_tick_ai()
@@ -178,11 +205,18 @@ func _opponent_input() -> Component:
 	return fighter_p2.get_component("InputComponent") if fighter_p2 else null
 
 func _clear_opponent_override() -> void:
-	var inp := _opponent_input()
+	_clear_fighter_override(fighter_p2)
+
+func _clear_fighter_override(f: Fighter) -> void:
+	var inp = f.get_component("InputComponent") if f else null
 	if inp:
 		inp.override_active = false
 		inp.override_direction = Vector2.ZERO
 		inp.override_just_pressed = ""
+		inp.override_held = ""
+		inp.override_just_pressed_list.clear()
+		inp.override_held_list.clear()
+		inp.override_just_released_list.clear()
 
 func _apply_dummy_override() -> void:
 	var inp := _opponent_input()
@@ -525,3 +559,84 @@ func reload_changed_move_data() -> int:
 	for path in recarregados:
 		_move_data_hashes[path] = _move_data_file_hash(path)
 	return atualizados
+
+
+# --- Gravacao/reproducao de inputs do dummy no treino (F5/F6) ---
+
+func _capture_p1_frame() -> Dictionary:
+	var pressed: Array = []
+	var held: Array = []
+	var released: Array = []
+	for btn in DUMMY_BUTTONS:
+		if Input.is_action_just_pressed("p1_" + btn):
+			pressed.append(btn)
+		if Input.is_action_pressed("p1_" + btn):
+			held.append(btn)
+		if Input.is_action_just_released("p1_" + btn):
+			released.append(btn)
+	var dir := Vector2(
+		signf(Input.get_axis("p1_left", "p1_right")),
+		signf(Input.get_axis("p1_up", "p1_down")))
+	return {"dir": dir, "pressed": pressed, "held": held, "released": released}
+
+func _apply_frame_to_opponent(frame: Dictionary) -> void:
+	var inp := _opponent_input()
+	if not inp:
+		return
+	inp.override_active = true
+	inp.override_direction = frame["dir"]
+	inp.override_just_pressed = ""
+	inp.override_held = ""
+	inp.override_just_pressed_list = (frame["pressed"] as Array).duplicate()
+	inp.override_held_list = (frame["held"] as Array).duplicate()
+	inp.override_just_released_list = (frame["released"] as Array).duplicate()
+
+func start_dummy_recording() -> void:
+	dummy_playing = false
+	dummy_recording = true
+	dummy_record_frames.clear()
+	dummy_play_index = 0
+	# Player1 fica parado; o controle passa pro oponente.
+	var inp1 = fighter_p1.get_component("InputComponent") if fighter_p1 else null
+	if inp1:
+		inp1.override_active = true
+		inp1.override_direction = Vector2.ZERO
+	banner_requested.emit("GRAVANDO DUMMY", "Voce controla o oponente | F5 para parar", Color(1.0, 0.35, 0.2), 1.4)
+
+func record_dummy_frame(frame: Dictionary) -> void:
+	dummy_record_frames.append(frame)
+	_apply_frame_to_opponent(frame)
+
+func stop_dummy_recording() -> void:
+	dummy_recording = false
+	_clear_fighter_override(fighter_p1)
+	_clear_opponent_override()
+	_apply_dummy_override()
+	var dur := float(dummy_record_frames.size()) / 60.0
+	banner_requested.emit("GRAVACAO PRONTA", "%.1fs gravados | F6 reproduz em loop" % dur, Color(0.35, 0.9, 1.0), 1.4)
+
+func start_dummy_playback() -> void:
+	if dummy_record_frames.is_empty():
+		banner_requested.emit("SEM GRAVACAO", "F5 grava o dummy primeiro", Color(1.0, 0.85, 0.25), 1.2)
+		return
+	dummy_recording = false
+	dummy_playing = true
+	dummy_play_index = 0
+	var dur := float(dummy_record_frames.size()) / 60.0
+	banner_requested.emit("REPRODUZINDO DUMMY", "Loop de %.1fs | F6 para parar" % dur, Color(0.35, 0.9, 1.0), 1.4)
+
+# Aplica o proximo frame gravado no oponente (com loop) e o retorna.
+func playback_dummy_tick() -> Dictionary:
+	if dummy_record_frames.is_empty():
+		return {}
+	var frame: Dictionary = dummy_record_frames[dummy_play_index % dummy_record_frames.size()]
+	dummy_play_index = (dummy_play_index + 1) % dummy_record_frames.size()
+	_apply_frame_to_opponent(frame)
+	return frame
+
+func stop_dummy_playback() -> void:
+	dummy_playing = false
+	dummy_play_index = 0
+	_clear_opponent_override()
+	_apply_dummy_override()
+	banner_requested.emit("REPRODUCAO PARADA", "F6 reproduz de novo", Color(0.35, 0.9, 1.0), 1.0)
