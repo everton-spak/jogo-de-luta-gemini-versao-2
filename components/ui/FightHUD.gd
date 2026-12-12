@@ -42,6 +42,8 @@ var _p2_combo_fade_timer: float = 0.0
 
 var _controls_panel: PanelContainer
 var _training_badge: Label
+var _trials_panel: PanelContainer
+var _trials_label: Label
 var _connected: bool = false
 
 func _ready() -> void:
@@ -82,6 +84,7 @@ func _connect_signals() -> void:
 		match_manager.timer_changed.connect(_on_timer_changed)
 		match_manager.wins_changed.connect(_on_wins_changed)
 		match_manager.training_mode_changed.connect(_on_training_mode_changed)
+		match_manager.combo_trials_changed.connect(_on_combo_trials_changed)
 
 	var h1 := fighter_p1.get_component("HealthComponent") as HealthComponent if fighter_p1 else null
 	if h1:
@@ -220,6 +223,12 @@ func _on_training_mode_changed(enabled: bool) -> void:
 		_training_badge.visible = enabled
 	if _round_label:
 		_round_label.text = "TREINO" if enabled else ("ROUND %d" % (match_manager.current_round if match_manager else 1))
+
+func _on_combo_trials_changed(checklist_text: String, visible_panel: bool) -> void:
+	if _trials_panel:
+		_trials_panel.visible = visible_panel
+	if _trials_label:
+		_trials_label.text = checklist_text
 
 func _on_banner_requested(text: String, subtext: String, color: Color, duration: float) -> void:
 	if not _banner_container:
@@ -435,6 +444,24 @@ func _build_ui() -> void:
 	# --- PAINEL DE COMANDOS (F2) ---
 	_controls_panel = _build_controls_panel()
 	root.add_child(_controls_panel)
+
+	# --- CHECKLIST DOS COMBO TRIALS (treino, F9) ---
+	_trials_panel = PanelContainer.new()
+	_trials_panel.position = Vector2(60, 340)
+	_trials_panel.size = Vector2(460, 240)
+	_trials_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_trials_panel.visible = false
+	var ts := StyleBoxFlat.new()
+	ts.bg_color = Color(0.05, 0.06, 0.11, 0.88)
+	ts.border_color = Color(0.35, 0.9, 1.0, 0.9)
+	ts.set_border_width_all(2)
+	ts.set_corner_radius_all(10)
+	ts.set_content_margin_all(18)
+	_trials_panel.add_theme_stylebox_override("panel", ts)
+	_trials_label = _make_label("", 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	_trials_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_trials_panel.add_child(_trials_label)
+	root.add_child(_trials_panel)
 
 func _make_label(txt: String, font_size: int, col: Color, align: HorizontalAlignment) -> Label:
 	var lbl := Label.new()

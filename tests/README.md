@@ -67,3 +67,14 @@ por pulo, reseta ao pousar; LP+LK no chao continua dash), segurar em
 direcao a parede no ar = wall cling breve deslizando, Cima+longe da
 parede = wall jump pra fora do canto. Vale pros dois personagens. Rode
 com `godot --headless --path . --script res://tests/test_wall_airdash.gd`.
+
+## Combo Trials no treino
+
+`test_combo_trials.gd` (19 checagens): no treino, F9 liga/desliga os
+Combo Trials guiados e F10 pula pro proximo. Sequencias por personagem
+em `data/trials/*.tres` (3 do Equilibrado, 3 do Zoner), exibidas como
+checklist no HUD; cada golpe que conecta (hit-confirm via signal
+`hit_confirmed` do CancelComponent, incluindo projétil) marca o passo,
+golpe errado, dummy caindo ou timeout entre passos reinicia a tentativa
+e as posicoes, e completar avanca pro proximo trial com banner. Rode com
+`godot --headless --path . --script res://tests/test_combo_trials.gd`.

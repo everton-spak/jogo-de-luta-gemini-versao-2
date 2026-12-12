@@ -7,6 +7,7 @@ signal banner_requested(text: String, subtext: String, color: Color, duration: f
 signal timer_changed(seconds_left: int, training_mode: bool)
 signal wins_changed(p1_wins: int, p2_wins: int)
 signal training_mode_changed(enabled: bool)
+signal combo_trials_changed(checklist_text: String, visible: bool)
 
 enum Phase {
 	SELECT,
@@ -53,6 +54,23 @@ var dummy_playing: bool = false
 var dummy_record_frames: Array = []
 var dummy_play_index: int = 0
 var _ai: AIInputComponent = null
+
+# Combo Trials guiados no treino (F9 liga/desliga, F10 pula pro proximo).
+# Sequencias por personagem em data/trials/*.tres (ComboTrialData); cada
+# golpe que conecta (hit-confirm do CancelComponent do P1) marca o passo.
+const TRIAL_PATHS := [
+	"res://data/trials/balanced_1.tres",
+	"res://data/trials/balanced_2.tres",
+	"res://data/trials/balanced_3.tres",
+	"res://data/trials/zoner_1.tres",
+	"res://data/trials/zoner_2.tres",
+	"res://data/trials/zoner_3.tres",
+]
+var trials_enabled: bool = false
+var trial_index: int = 0
+var trial_step: int = 0
+var _trials: Array = [] # ComboTrialData do personagem atual do P1
+var _trial_elapsed: float = 0.0
 
 var _timer_accum: float = 99.0
 var _last_displayed_sec: int = 99
@@ -104,6 +122,11 @@ func _connect_fighter_signals() -> void:
 	var h2 := _get_health(fighter_p2)
 	if h2 and not h2.died.is_connected(_on_fighter_died):
 		h2.died.connect(_on_fighter_died.bind(fighter_p2))
+	# Hit-confirm do P1 alimenta os Combo Trials (F9).
+	var cancel1 = fighter_p1.get_component("CancelComponent") if fighter_p1 else null
+	if cancel1 and cancel1.has_signal("hit_confirmed") \
+			and not cancel1.hit_confirmed.is_connected(on_trial_hit):
+		cancel1.hit_confirmed.connect(on_trial_hit)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
@@ -149,6 +172,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			stop_dummy_playback()
 		else:
 			start_dummy_playback()
+	elif key == KEY_F9 and training_mode:
+		set_combo_trials(not trials_enabled)
+	elif key == KEY_F10 and training_mode and trials_enabled:
+		advance_trial(false)
 	elif key == KEY_F4:
 		ai_enabled = not ai_enabled
 		banner_requested.emit("IA: " + ("LIGADA" if ai_enabled else "DESLIGADA"), "F4 alterna", Color(0.35, 0.9, 1.0), 1.0)
@@ -231,6 +258,9 @@ func set_training_mode(enabled: bool) -> void:
 			phase = Phase.FIGHTING
 			phase_changed.emit("FIGHTING")
 	else:
+		trials_enabled = false
+		trial_step = 0
+		combo_trials_changed.emit("", false)
 		dummy_mode = 0
 		dummy_recording = false
 		dummy_playing = false
@@ -357,6 +387,8 @@ func _process(delta: float) -> void:
 
 	if training_mode:
 		_tick_training_regen(delta)
+		if trials_enabled:
+			tick_combo_trials(delta)
 		_hot_reload_accum += delta
 		if _hot_reload_accum >= 0.5:
 			_hot_reload_accum = 0.0
@@ -734,3 +766,120 @@ func stop_dummy_playback() -> void:
 	_clear_opponent_override()
 	_apply_dummy_override()
 	banner_requested.emit("REPRODUCAO PARADA", "F6 reproduz de novo", Color(0.35, 0.9, 1.0), 1.0)
+
+
+# --- Combo Trials guiados no treino (F9 liga/desliga, F10 pula) ---
+
+func _load_trials_for_p1() -> void:
+	_trials.clear()
+	var cid: String = fighter_p1.character_id if fighter_p1 else "balanced"
+	for path in TRIAL_PATHS:
+		var data = load(path)
+		if data and data.is_valid() and data.character_id == cid:
+			_trials.append(data)
+
+func current_trial():
+	if _trials.is_empty():
+		return null
+	return _trials[trial_index % _trials.size()]
+
+func set_combo_trials(enabled: bool) -> void:
+	trials_enabled = enabled and training_mode
+	if trials_enabled:
+		_load_trials_for_p1()
+		trial_index = 0
+		_reset_trial_attempt()
+		reset_positions()
+		var t = current_trial()
+		banner_requested.emit("COMBO TRIALS",
+			(t.title if t else "") + " | F9 desliga, F10 pula",
+			Color(0.35, 0.9, 1.0), 1.4)
+	else:
+		trial_step = 0
+		combo_trials_changed.emit("", false)
+		if enabled:
+			banner_requested.emit("COMBO TRIALS", "So no modo treino (F1)",
+				Color(1.0, 0.85, 0.25), 1.2)
+		else:
+			banner_requested.emit("COMBO TRIALS DESLIGADO", "F9 liga de novo",
+				Color(0.35, 0.9, 1.0), 1.0)
+
+func _reset_trial_attempt() -> void:
+	trial_step = 0
+	_trial_elapsed = 0.0
+	_emit_trial_checklist()
+
+func _emit_trial_checklist() -> void:
+	combo_trials_changed.emit(trial_checklist_text(), trials_enabled)
+
+func trial_checklist_text() -> String:
+	var t = current_trial()
+	if not trials_enabled or t == null:
+		return ""
+	var lines: Array[String] = []
+	lines.append("COMBO TRIAL %d/%d - %s" % [trial_index + 1, _trials.size(), t.title])
+	for i in range(t.step_labels.size()):
+		var mark := "[ ]"
+		if i < trial_step:
+			mark = "[x]"
+		elif i == trial_step:
+			mark = "[>]"
+		lines.append("%s %s" % [mark, t.step_labels[i]])
+	lines.append("F9 desliga | F10 pula | F3 reseta")
+	return "\n".join(lines)
+
+# Hit-confirm do P1 (signal do CancelComponent). Golpe certo marca o
+# passo; golpe errado com progresso reinicia a tentativa e as posicoes.
+func on_trial_hit(move_name: String) -> void:
+	if not trials_enabled or not training_mode:
+		return
+	var t = current_trial()
+	if t == null or trial_step >= t.steps.size():
+		return
+	if move_name == t.steps[trial_step]:
+		trial_step += 1
+		_trial_elapsed = 0.0
+		if trial_step >= t.steps.size():
+			advance_trial(true)
+		else:
+			_emit_trial_checklist()
+	elif trial_step > 0:
+		banner_requested.emit("ERROU O PASSO", "Tentativa reiniciada",
+			Color(1.0, 0.35, 0.2), 1.0)
+		_reset_trial_attempt()
+		reset_positions()
+
+func advance_trial(completed: bool) -> void:
+	if _trials.is_empty():
+		return
+	var finished = current_trial()
+	trial_index = (trial_index + 1) % _trials.size()
+	_reset_trial_attempt()
+	reset_positions()
+	var next = current_trial()
+	if completed:
+		banner_requested.emit("TRIAL COMPLETO!",
+			(finished.title if finished else "") + " -> " + (next.title if next else ""),
+			Color(0.4, 1.0, 0.5), 1.6)
+	else:
+		banner_requested.emit("PROXIMO TRIAL",
+			next.title if next else "", Color(0.35, 0.9, 1.0), 1.2)
+
+# Timeout entre passos e dummy caindo (knockdown/KO) reiniciam a tentativa.
+func tick_combo_trials(delta: float) -> void:
+	var t = current_trial()
+	if t == null or trial_step == 0:
+		return
+	_trial_elapsed += delta
+	var dummy_down := false
+	if fighter_p2:
+		var fsm = fighter_p2.get("root_fsm")
+		if fsm:
+			var tags: Array[String] = fsm.get_tags()
+			dummy_down = "Knockdown" in tags or "KO" in tags
+	if dummy_down or _trial_elapsed > t.timeout_sec:
+		banner_requested.emit("TENTATIVA REINICIADA",
+			"Dummy caiu" if dummy_down else "Tempo esgotado entre passos",
+			Color(1.0, 0.85, 0.25), 1.0)
+		_reset_trial_attempt()
+		reset_positions()

@@ -8,6 +8,9 @@ var _speed: float = 500.0
 var _speed_y: float = 0.0
 var _active: bool = false
 var _dead: bool = false
+# Estado que disparou o projétil (ex.: StandHadoukenLight); vai no
+# hit-confirm pra identificar o golpe (Combo Trials do treino).
+var source_move_name: String = ""
 
 @onready var _anim: AnimatedSprite2D = $AnimatedSprite2D
 @onready var _hitbox: HitboxComponent = $HitboxComponent
@@ -84,7 +87,7 @@ func _on_hit(confirm_attacker_hit: bool = false) -> void:
 	if confirm_attacker_hit and _hitbox and _hitbox.fighter and _hitbox.fighter.has_method("get_component"):
 		var cancel = _hitbox.fighter.get_component("CancelComponent")
 		if cancel and cancel.has_method("confirm_hit"):
-			cancel.confirm_hit()
+			cancel.confirm_hit(source_move_name)
 	_active = false
 	if _hitbox and _hitbox.collision_shape:
 		_hitbox.collision_shape.set_deferred("disabled", true)

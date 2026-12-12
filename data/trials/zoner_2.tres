@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ComboTrialData" format=3]
+
+[ext_resource type="Script" path="res://data/trials/ComboTrialData.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+character_id = "zoner"
+title = "Confirmacao pro Blast pesado"
+steps = PackedStringArray("StandLightPunch", "StandHeavyPunch", "StandHadoukenHeavy")
+step_labels = PackedStringArray("LP (segurando Tras)", "HP (segurando Tras)", "Frente + HP (Blast pesado)")
+timeout_sec = 5.0

@@ -58,11 +58,14 @@ func spawn_and_launch(
 	damage: int,
 	hitstun: float,
 	knockback: Vector2,
-	scale_mult: float = 1.0
+	scale_mult: float = 1.0,
+	source_move_name: String = ""
 ) -> Node:
 	var proj = spawn(scene, marker_main, marker_alt, fallback_offset, scale_mult)
 	if proj == null:
 		return null
+	if "source_move_name" in proj:
+		proj.source_move_name = source_move_name
 	if not proj.has_method("launch"):
 		push_warning("[ProjectileSpawner] projétil instanciado mas não tem método launch()")
 		return proj

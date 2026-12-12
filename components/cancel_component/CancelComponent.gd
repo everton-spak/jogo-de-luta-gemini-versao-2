@@ -1,6 +1,10 @@
 class_name CancelComponent
 extends Component
 
+# Emitido quando um golpe conecta (hit-confirm), com o nome do estado do
+# golpe. Consumido pelos Combo Trials do treino (MatchManager, F9).
+signal hit_confirmed(move_name: String)
+
 # Autoridade GERAL sobre a LEGALIDADE de cancelamento entre estados.
 # Divisão de responsabilidade:
 #   - StateMachine = MECÂNICA (achar o leaf ativo + simular o leaf-alvo da query).
@@ -65,6 +69,9 @@ var _special_cancels_used: int = 0
 # Hit confirm — true se o ataque ATUAL conectou (set por signal do hitbox).
 # Reset a cada novo ataque (register_cancel) e ao voltar pro neutro.
 var _hit_confirmed: bool = false
+# Nome do estado do ataque atual (set em register_cancel); vai no signal
+# hit_confirmed quando o golpe conecta.
+var _current_attack_name: String = ""
 
 func _on_initialized() -> void:
 	attack = get_component("AttackComponent") as AttackComponent
@@ -75,8 +82,11 @@ func _on_initialized() -> void:
 		if not hitbox.attack_connected.is_connected(_on_attack_connected):
 			hitbox.attack_connected.connect(_on_attack_connected)
 
-func confirm_hit() -> void:
+# move_name: projéteis passam o estado que os disparou (o lutador pode já
+# ter voltado ao neutro quando o projétil conecta); melee usa o atual.
+func confirm_hit(move_name: String = "") -> void:
 	_hit_confirmed = true
+	hit_confirmed.emit(move_name if move_name != "" else _current_attack_name)
 
 func _on_attack_connected(_target_box, _contact_point) -> void:
 	confirm_hit()
@@ -132,6 +142,7 @@ func register_cancel(from: State, to: State) -> void:
 	# Novo ataque começou → hit ainda não confirmado (vale pra cancels desta nova janela).
 	if to.cancel_tier_dim >= 1:
 		_hit_confirmed = false
+		_current_attack_name = String(to.name)
 	# Voltou pro neutro → combo acabou, zera a contagem.
 	if from.cancel_tier_dim == 0:
 		_reset_combo()

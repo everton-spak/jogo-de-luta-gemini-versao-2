@@ -95,5 +95,5 @@ func _spawn_projectile() -> void:
 		spawn_offset_fallback,
 		proj_speed, proj_speed_y,
 		scaled_damage, proj_hitstun, proj_knockback,
-		_charge_multiplier
+		_charge_multiplier, String(name)
 	)

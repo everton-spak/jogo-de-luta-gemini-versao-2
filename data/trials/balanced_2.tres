@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ComboTrialData" format=3]
+
+[ext_resource type="Script" path="res://data/trials/ComboTrialData.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+character_id = "balanced"
+title = "Confirmacao pro Shoryuken"
+steps = PackedStringArray("StandLightPunch", "StandHeavyPunch", "ShoryukenLight")
+step_labels = PackedStringArray("LP", "HP", "623 + LP (Shoryuken)")
+timeout_sec = 4.0

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ComboTrialData" format=3]
+
+[ext_resource type="Script" path="res://data/trials/ComboTrialData.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+character_id = "balanced"
+title = "Chutes pro Tatsumaki"
+steps = PackedStringArray("StandLightKick", "StandHeavyKick", "StandTatsumakiLight")
+step_labels = PackedStringArray("LK", "HK", "214 + LK (Tatsumaki)")
+timeout_sec = 4.0

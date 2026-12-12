@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ComboTrialData" format=3]
+
+[ext_resource type="Script" path="res://data/trials/ComboTrialData.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+character_id = "zoner"
+title = "Chute pro Flash"
+steps = PackedStringArray("CrouchLightKick", "ShoryukenLight")
+step_labels = PackedStringArray("Baixo + LK (segurando Baixo)", "Cima + LK (Flash)")
+timeout_sec = 5.0
