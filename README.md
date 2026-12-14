@@ -111,6 +111,29 @@ Pesquisa diária de projetos de jogos de luta comparados com este jogo; só entr
 - **FightingChampion** (projeto anterior do autor, resgatado do Replit) — entrou: blueprint da Fase F, com Zoner de charge, mistura de arquétipos e triângulo de vantagem, menu/seleção de personagem, IA em níveis de dificuldade, wall cling/wall jump e air dash. Não usado ainda: os outros 4 lutadores do blueprint e arte própria.
 - **SF3comp** (https://github.com/tmcleroy/sf3comp) — entrou: frame meter e painel de frame data no treino (F11). Não usado: dummy com bloqueio aleatório/após o 1º golpe e drill de hit-confirm, rewind/practice point, rollback online, replay com takeover e modos tag/ring out/survival.
 
+### Pesquisa inicial (08/12/2026) — nenhum incorporado
+
+Projetos pesquisados na varredura inicial, antes da pesquisa diária. Todos foram apenas estudados como referência; nenhum foi incorporado ao jogo.
+
+- **Castagne** — engine de luta para Godot (linha estável Godot 3; reescrita em Rust/Godot 4 em andamento), com editor de personagem e rollback. Não usado.
+- **Sakuga Engine** — framework de luta Godot 4 em C#, com rollback e movesets como Resources. Não usado.
+- **Godot Rollback Netcode** — addon de rollback/predição estilo GGPO para Godot 4. Não usado.
+- **netfox** — biblioteca de netcode para Godot 4, com rollback cliente-servidor. Não usado.
+- **SG Physics 2D** — física 2D determinística em fixed-point para Godot, pensada para rollback. Não usado.
+- **UFE 2** (Universal Fighting Engine 2) — engine de luta paga para Unity, com editores visuais de personagem/golpe. Não usado.
+- **FOOTSIES** — jogo de luta minimalista de 1 botão, com online GGPO. Não usado.
+- **SLOPArena** — platform fighter 3D com simulação determinística e rollback. Não usado.
+- **Night Sky Engine** — framework de luta 2D/2.5D para Unreal Engine, com rollback via GGPO. Não usado.
+- **thousand_fighters** — projeto em Phaser 3/TypeScript, com golpes como dados e frame data por lutador. Não usado.
+- **StreetPhyter** — protótipo em Phaser, abandonado pelo autor. Não usado.
+- **brawler_tut** — tutorial de jogo de luta 2D (Coding With Russ). Não usado.
+- **OpenBOR** — engine C de beat 'em up side-scrolling, com scripting e módulos. Não usado.
+- **Paintown** — jogo/engine C++ de beat 'em up com modo versus e implementação de MUGEN embutida. Não usado.
+- **GGPO/GGRS** — SDKs de rollback online (GGPO original e reimplementação em Rust). Não usado.
+- **rugen** — reimplementação de MUGEN/Ikemen em Rust, com simulação determinística e rollback. Não usado.
+- **MUGEN/Ikemen GO** — engine clássica de luta orientada a dados de personagem (estados, comandos, caixas) e sua reimplementação aberta. Não usado.
+- **Fighter Factory/Char Factory** — editores de personagem MUGEN/Ikemen GO, com editor de hitboxes e medição de frame data. Não usado.
+
 ## Plano de desenvolvimento
 
 O plano a partir desta versão está em
