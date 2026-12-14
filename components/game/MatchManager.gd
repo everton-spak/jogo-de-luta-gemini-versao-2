@@ -1,6 +1,9 @@
 class_name MatchManager
 extends Node
 
+# Preload explicito: classe nova nao entra no cache global ate reimportar.
+const FrameDataScript := preload("res://components/ui/FrameData.gd")
+
 signal phase_changed(new_phase: String)
 signal round_started(round_number: int)
 signal banner_requested(text: String, subtext: String, color: Color, duration: float)
@@ -8,6 +11,7 @@ signal timer_changed(seconds_left: int, training_mode: bool)
 signal wins_changed(p1_wins: int, p2_wins: int)
 signal training_mode_changed(enabled: bool)
 signal combo_trials_changed(checklist_text: String, visible: bool)
+signal frame_data_changed(snapshot: Dictionary, visible: bool)
 
 enum Phase {
 	SELECT,
@@ -67,6 +71,20 @@ const TRIAL_PATHS := [
 	"res://data/trials/zoner_3.tres",
 ]
 var trials_enabled: bool = false
+
+# Frame meter + painel de frame data no treino (F11 liga/desliga, ideia do
+# SF3comp). Le o golpe atual do P1 (dados do .tres via estado) e mede a
+# vantagem on hit/on block na pratica: frame em que o defensor volta a
+# agir menos frame em que o atacante volta a agir (ver FrameData.gd).
+var frame_data_enabled: bool = false
+var _fd_tick: int = 0
+var _fd_current: Dictionary = {}
+var _fd_last: Dictionary = {}
+var _fd_pending: Dictionary = {}
+var _fd_advantage_hit = null
+var _fd_advantage_block = null
+var _fd_advantage_source: String = ""
+var _fd_note: String = ""
 var trial_index: int = 0
 var trial_step: int = 0
 var _trials: Array = [] # ComboTrialData do personagem atual do P1
@@ -122,6 +140,11 @@ func _connect_fighter_signals() -> void:
 	var h2 := _get_health(fighter_p2)
 	if h2 and not h2.died.is_connected(_on_fighter_died):
 		h2.died.connect(_on_fighter_died.bind(fighter_p2))
+	# Strike no P2 alimenta a medicao de vantagem do frame data (F11).
+	var hurt2 = fighter_p2.get_component("HurtboxComponent") if fighter_p2 else null
+	if hurt2 and hurt2.has_signal("strike_received") \
+			and not hurt2.strike_received.is_connected(on_frame_data_strike):
+		hurt2.strike_received.connect(on_frame_data_strike)
 	# Hit-confirm do P1 alimenta os Combo Trials (F9).
 	var cancel1 = fighter_p1.get_component("CancelComponent") if fighter_p1 else null
 	if cancel1 and cancel1.has_signal("hit_confirmed") \
@@ -176,6 +199,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_combo_trials(not trials_enabled)
 	elif key == KEY_F10 and training_mode and trials_enabled:
 		advance_trial(false)
+	elif key == KEY_F11 and training_mode:
+		set_frame_data_enabled(not frame_data_enabled)
 	elif key == KEY_F4:
 		ai_enabled = not ai_enabled
 		banner_requested.emit("IA: " + ("LIGADA" if ai_enabled else "DESLIGADA"), "F4 alterna", Color(0.35, 0.9, 1.0), 1.0)
@@ -246,7 +271,7 @@ func set_training_mode(enabled: bool) -> void:
 	timer_changed.emit(_last_displayed_sec, training_mode)
 	if training_mode:
 		_snapshot_move_data_hashes()
-		banner_requested.emit("MODO TREINO", "Vida Regenera | Tempo Infinito (F1 pra sair)", Color(0.35, 0.9, 1.0), 1.4)
+		banner_requested.emit("MODO TREINO", "Vida Regenera | Tempo Infinito | F11 frame data (F1 pra sair)", Color(0.35, 0.9, 1.0), 1.4)
 		_heal_and_revive(fighter_p1)
 		_heal_and_revive(fighter_p2)
 		if phase == Phase.SELECT:
@@ -258,6 +283,9 @@ func set_training_mode(enabled: bool) -> void:
 			phase = Phase.FIGHTING
 			phase_changed.emit("FIGHTING")
 	else:
+		frame_data_enabled = false
+		_fd_pending.clear()
+		frame_data_changed.emit(frame_data_snapshot(), false)
 		trials_enabled = false
 		trial_step = 0
 		combo_trials_changed.emit("", false)
@@ -314,6 +342,8 @@ func _begin_round() -> void:
 	phase_changed.emit("FIGHTING")
 
 func _physics_process(_delta: float) -> void:
+	if training_mode:
+		_tick_frame_data()
 	if training_mode and dummy_recording:
 		record_dummy_frame(_capture_p1_frame())
 	elif training_mode and dummy_playing:
@@ -883,3 +913,232 @@ func tick_combo_trials(delta: float) -> void:
 			Color(1.0, 0.85, 0.25), 1.0)
 		_reset_trial_attempt()
 		reset_positions()
+
+
+# --- Frame meter + painel de frame data no treino (F11) ---
+
+func set_frame_data_enabled(enabled: bool) -> void:
+	frame_data_enabled = enabled and training_mode
+	if frame_data_enabled:
+		banner_requested.emit("FRAME DATA", "F11 desliga | golpe do P1 + vantagem medida",
+			Color(0.35, 0.9, 1.0), 1.2)
+	elif enabled:
+		banner_requested.emit("FRAME DATA", "So no modo treino (F1)",
+			Color(1.0, 0.85, 0.25), 1.2)
+	else:
+		banner_requested.emit("FRAME DATA DESLIGADO", "F11 liga de novo",
+			Color(0.35, 0.9, 1.0), 1.0)
+	frame_data_changed.emit(frame_data_snapshot(), frame_data_enabled)
+
+func _fd_active_leaf(f: Fighter):
+	if not f:
+		return null
+	var fsm = f.get("root_fsm")
+	return fsm.get_active_leaf() if fsm and fsm.has_method("get_active_leaf") else null
+
+func _fd_is_attack_leaf(leaf) -> bool:
+	return leaf != null and int(leaf.get("cancel_tier_dim")) >= 1
+
+func _fd_start_record(leaf) -> Dictionary:
+	# Numeros do .tres quando o estado tem move_data; senao os exports do
+	# estado (que o _apply_move_data ja preencheu a partir do .tres).
+	var md = leaf.get("move_data")
+	var rec := {
+		"name": String(leaf.name),
+		"leaf_id": leaf.get_instance_id(),
+		"startup_tres": int(md.startup_frames) if md else int(leaf.get("startup_frames")),
+		"active_tres": int(md.active_frames) if md else int(leaf.get("active_frames")),
+		"recovery_tres": int(md.recovery_frames) if md else int(leaf.get("recovery_frames")),
+		"hitstun_sec": float(md.hitstun) if md else float(leaf.get("hitstun")),
+		"phase": "startup",
+		"elapsed": 0,
+		"last_counted_elapsed": -1,
+		"count_startup": 0,
+		"count_active": 0,
+		"count_recovery": 0,
+		"running": true,
+		"contact_frame": 0,
+	}
+	return rec
+
+func _fd_classify_phase(leaf, elapsed: int) -> String:
+	var atk = fighter_p1.get_component("AttackComponent") if fighter_p1 else null
+	if atk and atk.has_method("current_move_state") and atk.current_move_state() == leaf:
+		var phase: String = atk.current_phase()
+		return phase if phase != "none" else "recovery"
+	if leaf is ProjectileAttackState:
+		return "recovery" if leaf.get("_spawned") else "startup"
+	if elapsed <= int(leaf.get("startup_frames")):
+		return "startup"
+	var hitbox = fighter_p1.get_component("HitboxComponent") if fighter_p1 else null
+	if hitbox and hitbox.has_method("is_active") and hitbox.is_active():
+		return "active"
+	return "recovery"
+
+func _tick_frame_data() -> void:
+	_fd_tick += 1
+	var leaf = _fd_active_leaf(fighter_p1)
+	if _fd_is_attack_leaf(leaf):
+		var elapsed := int(leaf.get("state_frames"))
+		if _fd_current.is_empty() or int(_fd_current["leaf_id"]) != leaf.get_instance_id() \
+				or elapsed < int(_fd_current["elapsed"]):
+			if not _fd_current.is_empty():
+				_fd_current["running"] = false
+				_fd_current["phase"] = "done"
+				_fd_last = _fd_current
+			_fd_current = _fd_start_record(leaf)
+		_fd_current["elapsed"] = elapsed
+		_fd_current["phase"] = _fd_classify_phase(leaf, elapsed)
+		# Conta cada frame do golpe uma vez (hitstop congela state_frames,
+		# entao nao infla as fases).
+		if elapsed != int(_fd_current["last_counted_elapsed"]) and elapsed > 0:
+			_fd_current["last_counted_elapsed"] = elapsed
+			var key := "count_" + String(_fd_current["phase"])
+			if _fd_current.has(key):
+				_fd_current[key] = int(_fd_current[key]) + 1
+	elif not _fd_current.is_empty():
+		_fd_current["running"] = false
+		_fd_current["phase"] = "done"
+		_fd_last = _fd_current
+		_fd_current = {}
+	_resolve_frame_data_pending()
+	if frame_data_enabled:
+		frame_data_changed.emit(frame_data_snapshot(), true)
+
+# Golpe do P1 conectou no P2 (signal da HurtboxComponent do P2).
+func on_frame_data_strike(attacker: Node, is_blocking: bool, hitstun_sec: float, target_type: String) -> void:
+	if not training_mode or attacker != fighter_p1:
+		return
+	var rec: Dictionary = _fd_current if not _fd_current.is_empty() else _fd_last
+	var contact_frame := int(rec.get("elapsed", 0)) if not rec.is_empty() else 0
+	if not rec.is_empty():
+		rec["contact_frame"] = contact_frame
+	if target_type not in ["hurt", "block"]:
+		_fd_note = "ultimo contato: %s (sem vantagem simples)" % target_type
+		_fd_pending.clear()
+		if frame_data_enabled:
+			frame_data_changed.emit(frame_data_snapshot(), true)
+		return
+	_fd_note = ""
+	# Vantagem teorica imediata quando o .tres define o ciclo inteiro;
+	# a medida (abaixo) sobrescreve quando os dois voltam a agir.
+	if not rec.is_empty() and FrameDataScript.has_explicit_total(
+			int(rec["active_tres"]), int(rec["recovery_tres"])) and contact_frame > 0:
+		var total := FrameDataScript.total_frames(int(rec["startup_tres"]),
+			int(rec["active_tres"]), int(rec["recovery_tres"]))
+		var adv := FrameDataScript.theoretical_advantage(hitstun_sec, total, contact_frame)
+		if is_blocking:
+			_fd_advantage_block = adv
+		else:
+			_fd_advantage_hit = adv
+		_fd_advantage_source = "teorica (.tres)"
+	var leaf = _fd_active_leaf(fighter_p1)
+	_fd_pending = {
+		"is_blocking": is_blocking,
+		"contact_tick": _fd_tick,
+		"attacker_leaf_id": leaf.get_instance_id() if leaf else 0,
+		"attacker_last_elapsed": int(leaf.get("state_frames")) if leaf else 0,
+		# Projétil pode conectar com o atacante ja livre.
+		"attacker_free_tick": _fd_tick if not _fd_is_attack_leaf(leaf) else -1,
+		"defender_free_tick": -1,
+	}
+	if frame_data_enabled:
+		frame_data_changed.emit(frame_data_snapshot(), true)
+
+func _resolve_frame_data_pending() -> void:
+	if _fd_pending.is_empty():
+		return
+	if _fd_tick - int(_fd_pending["contact_tick"]) > 600:
+		_fd_pending.clear()
+		_fd_note = "medicao de vantagem expirou"
+		return
+	if int(_fd_pending["attacker_free_tick"]) < 0:
+		var leaf = _fd_active_leaf(fighter_p1)
+		var elapsed := int(leaf.get("state_frames")) if leaf else 0
+		# Livre = saiu do golpe (neutro ou cancelou pro proximo).
+		if not _fd_is_attack_leaf(leaf) \
+				or leaf.get_instance_id() != int(_fd_pending["attacker_leaf_id"]) \
+				or elapsed < int(_fd_pending["attacker_last_elapsed"]):
+			_fd_pending["attacker_free_tick"] = _fd_tick
+		else:
+			_fd_pending["attacker_last_elapsed"] = elapsed
+	if int(_fd_pending["defender_free_tick"]) < 0 and fighter_p2:
+		var fsm = fighter_p2.get("root_fsm")
+		var tags: Array = fsm.get_tags() if fsm else []
+		if not ("Hurt" in tags or "Blocking" in tags):
+			_fd_pending["defender_free_tick"] = _fd_tick
+	if int(_fd_pending["attacker_free_tick"]) >= 0 \
+			and int(_fd_pending["defender_free_tick"]) >= 0:
+		var adv := FrameDataScript.measured_advantage(
+			int(_fd_pending["attacker_free_tick"]),
+			int(_fd_pending["defender_free_tick"]))
+		if bool(_fd_pending["is_blocking"]):
+			_fd_advantage_block = adv
+		else:
+			_fd_advantage_hit = adv
+		_fd_advantage_source = "medida na pratica"
+		_fd_pending.clear()
+
+func frame_data_snapshot() -> Dictionary:
+	var rec: Dictionary = _fd_current if not _fd_current.is_empty() else _fd_last
+	var snap := {
+		"enabled": frame_data_enabled,
+		"move_name": "",
+		"phase": "none",
+		"elapsed": 0,
+		"running": false,
+		"startup": 0, "active": 0, "recovery": 0, "total": 0,
+		"startup_tres": 0, "active_tres": 0, "recovery_tres": 0,
+		"hitstun_frames": 0,
+		"contact_frame": 0,
+		"advantage_hit": _fd_advantage_hit,
+		"advantage_block": _fd_advantage_block,
+		"advantage_source": _fd_advantage_source,
+		"measuring": not _fd_pending.is_empty(),
+		"note": _fd_note,
+	}
+	if rec.is_empty():
+		return snap
+	# Segmentos do meter: .tres quando explicito, senao o medido ao vivo
+	# (active/recovery = 0 no .tres significa duracao da animacao).
+	var startup := int(rec["startup_tres"]) if int(rec["startup_tres"]) > 0 else int(rec["count_startup"])
+	var active := int(rec["active_tres"]) if int(rec["active_tres"]) > 0 else int(rec["count_active"])
+	var recovery := int(rec["recovery_tres"]) if int(rec["recovery_tres"]) > 0 else int(rec["count_recovery"])
+	snap.merge({
+		"move_name": String(rec["name"]),
+		"phase": String(rec["phase"]),
+		"elapsed": int(rec["elapsed"]),
+		"running": bool(rec["running"]),
+		"startup": startup, "active": active, "recovery": recovery,
+		"total": FrameDataScript.total_frames(startup, active, recovery),
+		"startup_tres": int(rec["startup_tres"]),
+		"active_tres": int(rec["active_tres"]),
+		"recovery_tres": int(rec["recovery_tres"]),
+		"hitstun_frames": FrameDataScript.stun_frames(float(rec["hitstun_sec"])),
+		"contact_frame": int(rec["contact_frame"]),
+	}, true)
+	return snap
+
+func frame_data_text() -> String:
+	var s := frame_data_snapshot()
+	if String(s["move_name"]) == "":
+		return "FRAME DATA (F11)\nFaca um golpe com o P1"
+	var active_txt := str(s["active"]) + ("" if int(s["active_tres"]) > 0 else " (anim)")
+	var recovery_txt := str(s["recovery"]) + ("" if int(s["recovery_tres"]) > 0 else " (anim)")
+	var lines: Array[String] = []
+	lines.append("FRAME DATA (F11) - %s" % s["move_name"])
+	lines.append("fase: %s  frame %d/%d" % [s["phase"], s["elapsed"], maxi(int(s["total"]), int(s["elapsed"]))])
+	lines.append("startup %d | active %s | recovery %s | total %d" % [
+		s["startup"], active_txt, recovery_txt, s["total"]])
+	lines.append("hitstun/blockstun: %df" % s["hitstun_frames"])
+	var adv_line := "vantagem hit %s | block %s" % [
+		FrameDataScript.format_advantage(s["advantage_hit"]),
+		FrameDataScript.format_advantage(s["advantage_block"])]
+	if bool(s["measuring"]):
+		adv_line += "  (medindo...)"
+	elif String(s["advantage_source"]) != "":
+		adv_line += "  (%s)" % s["advantage_source"]
+	lines.append(adv_line)
+	if String(s["note"]) != "":
+		lines.append(String(s["note"]))
+	return "\n".join(lines)

@@ -44,6 +44,10 @@ var _controls_panel: PanelContainer
 var _training_badge: Label
 var _trials_panel: PanelContainer
 var _trials_label: Label
+var _frame_data_panel: PanelContainer
+var _frame_data_label: Label
+var _frame_meter: Control
+var _frame_segments: Array[ColorRect] = []
 var _connected: bool = false
 
 func _ready() -> void:
@@ -85,6 +89,7 @@ func _connect_signals() -> void:
 		match_manager.wins_changed.connect(_on_wins_changed)
 		match_manager.training_mode_changed.connect(_on_training_mode_changed)
 		match_manager.combo_trials_changed.connect(_on_combo_trials_changed)
+		match_manager.frame_data_changed.connect(_on_frame_data_changed)
 
 	var h1 := fighter_p1.get_component("HealthComponent") as HealthComponent if fighter_p1 else null
 	if h1:
@@ -229,6 +234,53 @@ func _on_combo_trials_changed(checklist_text: String, visible_panel: bool) -> vo
 		_trials_panel.visible = visible_panel
 	if _trials_label:
 		_trials_label.text = checklist_text
+
+func _on_frame_data_changed(snapshot: Dictionary, visible_panel: bool) -> void:
+	if _frame_data_panel:
+		_frame_data_panel.visible = visible_panel
+	if not visible_panel:
+		return
+	if _frame_data_label and match_manager:
+		_frame_data_label.text = match_manager.frame_data_text()
+	_update_frame_meter(snapshot)
+
+# Frame meter: um segmento por frame do golpe, colorido por fase
+# (startup ciano, active vermelho, recovery ambar). Frames futuros
+# ficam apagados; o frame atual acende.
+func _update_frame_meter(snapshot: Dictionary) -> void:
+	if not _frame_meter:
+		return
+	var startup := int(snapshot.get("startup", 0))
+	var active := int(snapshot.get("active", 0))
+	var recovery := int(snapshot.get("recovery", 0))
+	var elapsed := int(snapshot.get("elapsed", 0))
+	var total := maxi(startup + active + recovery, elapsed)
+	total = mini(total, 120)
+	while _frame_segments.size() < total:
+		var seg := ColorRect.new()
+		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_frame_meter.add_child(seg)
+		_frame_segments.append(seg)
+	var width := 600.0
+	var seg_w := width / float(maxi(total, 1))
+	for i in range(_frame_segments.size()):
+		var seg := _frame_segments[i]
+		seg.visible = i < total
+		if not seg.visible:
+			continue
+		var frame_no := i + 1
+		var col := Color(1.0, 0.75, 0.3)
+		if frame_no <= startup:
+			col = Color(0.35, 0.8, 1.0)
+		elif frame_no <= startup + active:
+			col = Color(1.0, 0.3, 0.25)
+		if frame_no > elapsed:
+			col.a = 0.30
+		elif frame_no == elapsed:
+			col = col.lightened(0.55)
+		seg.color = col
+		seg.position = Vector2(i * seg_w, 0)
+		seg.size = Vector2(maxf(seg_w - 1.0, 1.0), 30)
 
 func _on_banner_requested(text: String, subtext: String, color: Color, duration: float) -> void:
 	if not _banner_container:
@@ -462,6 +514,33 @@ func _build_ui() -> void:
 	_trials_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_trials_panel.add_child(_trials_label)
 	root.add_child(_trials_panel)
+
+	# --- FRAME METER + FRAME DATA (treino, F11) ---
+	_frame_data_panel = PanelContainer.new()
+	_frame_data_panel.position = Vector2(60, 680)
+	_frame_data_panel.size = Vector2(640, 240)
+	_frame_data_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame_data_panel.visible = false
+	var fs := StyleBoxFlat.new()
+	fs.bg_color = Color(0.05, 0.06, 0.11, 0.88)
+	fs.border_color = Color(1.0, 0.75, 0.3, 0.9)
+	fs.set_border_width_all(2)
+	fs.set_corner_radius_all(10)
+	fs.set_content_margin_all(18)
+	_frame_data_panel.add_theme_stylebox_override("panel", fs)
+	var fd_vbox := VBoxContainer.new()
+	fd_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame_data_panel.add_child(fd_vbox)
+	_frame_data_label = _make_label("", 21, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	_frame_data_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	fd_vbox.add_child(_frame_data_label)
+	_frame_meter = Control.new()
+	_frame_meter.custom_minimum_size = Vector2(600, 34)
+	_frame_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fd_vbox.add_child(_frame_meter)
+	var fd_legend := _make_label("startup (ciano) | active (vermelho) | recovery (ambar)", 14, Color(0.85, 0.88, 0.95, 0.9), HORIZONTAL_ALIGNMENT_LEFT)
+	fd_vbox.add_child(fd_legend)
+	root.add_child(_frame_data_panel)
 
 func _make_label(txt: String, font_size: int, col: Color, align: HorizontalAlignment) -> Label:
 	var lbl := Label.new()

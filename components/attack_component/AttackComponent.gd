@@ -103,6 +103,14 @@ func current_phase() -> String:
 	if not _active_ended: return "active"
 	return "recovery"
 
+# Leitura pro frame meter do treino (F11): estado do golpe rodando e
+# frames decorridos do ciclo. Somente leitura, nao altera o ciclo.
+func current_move_state() -> Node:
+	return _state
+
+func frames_elapsed() -> int:
+	return _frames if _state != null else 0
+
 # ==========================================
 # Lógica DEFAULT dos hooks do State.
 # Chamados via forwards finos em State.gd (State._on_launch → default_on_launch).

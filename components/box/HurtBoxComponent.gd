@@ -1,6 +1,11 @@
 class_name HurtboxComponent
 extends BoxComponent
 
+# Emitido quando um golpe conecta neste lutador (hit ou block), depois de
+# decidir a reacao. Consumido pelo frame data do treino (MatchManager, F11)
+# pra medir vantagem on hit/on block. Nao altera dano nem reacao.
+signal strike_received(attacker: Node, is_blocking: bool, hitstun_sec: float, target_type: String)
+
 # Recebe golpes não-throw (throws caem no ThrowHurtboxComponent). Decide o tipo
 # de reação (hurt/block/ko/juggle), calcula dano com combo scaling, aplica
 # hitstop, e roteia a FSM pro estado correspondente na HurtFSM via query.
@@ -216,4 +221,5 @@ func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null) -> bool
 	}
 
 	main_fsm.enter(payload)
+	strike_received.emit(hit_node.fighter, is_blocking, hit_node.hitstun_duration, target_type)
 	return true

@@ -78,3 +78,17 @@ checklist no HUD; cada golpe que conecta (hit-confirm via signal
 golpe errado, dummy caindo ou timeout entre passos reinicia a tentativa
 e as posicoes, e completar avanca pro proximo trial com banner. Rode com
 `godot --headless --path . --script res://tests/test_combo_trials.gd`.
+
+## Frame meter + frame data no treino
+
+`test_frame_data.gd` (38 checagens): no treino, F11 liga/desliga o frame
+meter e o painel de frame data do golpe atual do P1 (ideia do SF3comp).
+Startup/active/recovery vem do `.tres` do golpe; como hoje
+active/recovery = 0 nos `.tres` (duracao da animacao), essas fases sao
+medidas ao vivo e marcadas "(anim)" no painel. A vantagem on hit/on
+block e medida na pratica (frame em que o defensor volta a agir menos
+frame em que o atacante volta a agir; blockstun usa o mesmo valor do
+hitstun neste jogo), com calculo teorico imediato quando o `.tres`
+definir active/recovery explicitos. Knockdown/juggle nao gera vantagem
+simples. Rode com
+`godot --headless --path . --script res://tests/test_frame_data.gd`.
