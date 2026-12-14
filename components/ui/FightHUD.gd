@@ -46,6 +46,8 @@ var _trials_panel: PanelContainer
 var _trials_label: Label
 var _frame_data_panel: PanelContainer
 var _frame_data_label: Label
+var _bindings_panel: PanelContainer
+var _bindings_label: Label
 var _frame_meter: Control
 var _frame_segments: Array[ColorRect] = []
 var _connected: bool = false
@@ -90,6 +92,7 @@ func _connect_signals() -> void:
 		match_manager.training_mode_changed.connect(_on_training_mode_changed)
 		match_manager.combo_trials_changed.connect(_on_combo_trials_changed)
 		match_manager.frame_data_changed.connect(_on_frame_data_changed)
+		match_manager.key_bindings_changed.connect(_on_key_bindings_changed)
 
 	var h1 := fighter_p1.get_component("HealthComponent") as HealthComponent if fighter_p1 else null
 	if h1:
@@ -234,6 +237,12 @@ func _on_combo_trials_changed(checklist_text: String, visible_panel: bool) -> vo
 		_trials_panel.visible = visible_panel
 	if _trials_label:
 		_trials_label.text = checklist_text
+
+func _on_key_bindings_changed(panel_text: String, visible_panel: bool) -> void:
+	if _bindings_panel:
+		_bindings_panel.visible = visible_panel
+	if _bindings_label:
+		_bindings_label.text = panel_text
 
 func _on_frame_data_changed(snapshot: Dictionary, visible_panel: bool) -> void:
 	if _frame_data_panel:
@@ -488,7 +497,7 @@ func _build_ui() -> void:
 	root.add_child(_p2_meter_bar)
 
 	# --- ATALHOS NO RODAPÉ ---
-	var hint := _make_label("F1: Modo Treino  |  F2: Comandos  |  F3: Debug  |  R: Reiniciar Partida", 15, Color(0.85, 0.88, 0.95, 0.85), HORIZONTAL_ALIGNMENT_CENTER)
+	var hint := _make_label("F1: Modo Treino  |  F2: Comandos  |  F12: Remapear controles (na selecao)  |  R: Reiniciar Partida", 15, Color(0.85, 0.88, 0.95, 0.85), HORIZONTAL_ALIGNMENT_CENTER)
 	hint.position = Vector2(560, 1044)
 	hint.size = Vector2(800, 24)
 	root.add_child(hint)
@@ -541,6 +550,24 @@ func _build_ui() -> void:
 	var fd_legend := _make_label("startup (ciano) | active (vermelho) | recovery (ambar)", 14, Color(0.85, 0.88, 0.95, 0.9), HORIZONTAL_ALIGNMENT_LEFT)
 	fd_vbox.add_child(fd_legend)
 	root.add_child(_frame_data_panel)
+
+	# --- REMAPEAR CONTROLES DO P1 (selecao, F12) ---
+	_bindings_panel = PanelContainer.new()
+	_bindings_panel.position = Vector2(560, 220)
+	_bindings_panel.size = Vector2(800, 560)
+	_bindings_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bindings_panel.visible = false
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color(0.05, 0.06, 0.11, 0.94)
+	bs.border_color = Color(0.45, 0.72, 1.0, 0.9)
+	bs.set_border_width_all(2)
+	bs.set_corner_radius_all(12)
+	bs.set_content_margin_all(28)
+	_bindings_panel.add_theme_stylebox_override("panel", bs)
+	_bindings_label = _make_label("", 26, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	_bindings_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_bindings_panel.add_child(_bindings_label)
+	root.add_child(_bindings_panel)
 
 func _make_label(txt: String, font_size: int, col: Color, align: HorizontalAlignment) -> Label:
 	var lbl := Label.new()

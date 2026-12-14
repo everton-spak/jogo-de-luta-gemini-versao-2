@@ -3,6 +3,7 @@ extends Node
 
 # Preload explicito: classe nova nao entra no cache global ate reimportar.
 const FrameDataScript := preload("res://components/ui/FrameData.gd")
+const KeyBindingsScript := preload("res://components/input/KeyBindings.gd")
 
 signal phase_changed(new_phase: String)
 signal round_started(round_number: int)
@@ -12,6 +13,7 @@ signal wins_changed(p1_wins: int, p2_wins: int)
 signal training_mode_changed(enabled: bool)
 signal combo_trials_changed(checklist_text: String, visible: bool)
 signal frame_data_changed(snapshot: Dictionary, visible: bool)
+signal key_bindings_changed(panel_text: String, visible: bool)
 
 enum Phase {
 	SELECT,
@@ -85,6 +87,15 @@ var _fd_advantage_hit = null
 var _fd_advantage_block = null
 var _fd_advantage_source: String = ""
 var _fd_note: String = ""
+# Rebinding de controles do P1 (F12 na selecao, ideia do Castagne).
+# Painel lista as acoes p1_*; setas navegam, Enter captura a proxima
+# tecla/botao de gamepad, R restaura o padrao, Esc/F12 fecha. Conflito
+# troca os bindings. Salva em user://key_bindings.cfg ao mudar.
+var bindings_open: bool = false
+var bindings_cursor: int = 0
+var bindings_capturing: bool = false
+var bindings_message: String = ""
+
 var trial_index: int = 0
 var trial_step: int = 0
 var _trials: Array = [] # ComboTrialData do personagem atual do P1
@@ -106,6 +117,7 @@ var _move_data_hashes: Dictionary = {}
 var _hot_reload_accum: float = 0.0
 
 func _ready() -> void:
+	KeyBindingsScript.load_bindings()
 	_resolve_fighters()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -152,9 +164,15 @@ func _connect_fighter_signals() -> void:
 		cancel1.hit_confirmed.connect(on_trial_hit)
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Painel de rebinding aberto: captura tudo (tecla ou botao de gamepad).
+	if bindings_open:
+		_handle_bindings_input(event)
+		return
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var key := (event as InputEventKey).physical_keycode
+	if phase == Phase.SELECT and key == KEY_F12:
+		set_bindings_open(true)
 	if phase == Phase.SELECT and key in [KEY_A, KEY_LEFT]:
 		select_character(p1_character_index - 1)
 	elif phase == Phase.SELECT and key in [KEY_D, KEY_RIGHT]:
@@ -207,6 +225,93 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not ai_enabled:
 			_clear_opponent_override()
 
+# --- Rebinding de controles do P1 (F12 na selecao) ---
+
+func set_bindings_open(open: bool) -> void:
+	bindings_open = open and phase == Phase.SELECT
+	bindings_capturing = false
+	if bindings_open:
+		bindings_message = ""
+	_emit_bindings_panel()
+
+func _emit_bindings_panel() -> void:
+	key_bindings_changed.emit(bindings_panel_text(), bindings_open)
+
+func bindings_panel_text() -> String:
+	var linhas: Array[String] = ["REMAPEAR CONTROLES (P1)", ""]
+	var actions: Array = KeyBindingsScript.ACTIONS
+	for i in actions.size():
+		var action: String = actions[i]
+		var cursor := "> " if i == bindings_cursor else "  "
+		var valor := KeyBindingsScript.binding_name(
+			KeyBindingsScript.current_binding(action))
+		if bindings_capturing and i == bindings_cursor:
+			valor = "aperte uma tecla ou botao..."
+		linhas.append("%s%s: %s" % [cursor,
+			String(KeyBindingsScript.LABELS[action]), valor])
+	linhas.append("")
+	if bindings_message != "":
+		linhas.append(bindings_message)
+	linhas.append("Setas navegam | Enter remapeia | R padrao | Esc fecha")
+	return "\n".join(linhas)
+
+func _handle_bindings_input(event: InputEvent) -> void:
+	var actions: Array = KeyBindingsScript.ACTIONS
+	if bindings_capturing:
+		if event is InputEventKey and event.pressed and not event.echo:
+			var code := (event as InputEventKey).physical_keycode
+			if code == KEY_ESCAPE:
+				bindings_capturing = false
+				bindings_message = "Cancelado."
+				_emit_bindings_panel()
+			else:
+				_apply_capture({"type": "key", "code": int(code)})
+			get_viewport().set_input_as_handled()
+		elif event is InputEventJoypadButton and event.pressed:
+			_apply_capture({"type": "joy",
+				"code": int((event as InputEventJoypadButton).button_index)})
+			get_viewport().set_input_as_handled()
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var key := (event as InputEventKey).physical_keycode
+	match key:
+		KEY_UP:
+			bindings_cursor = wrapi(bindings_cursor - 1, 0, actions.size())
+		KEY_DOWN:
+			bindings_cursor = wrapi(bindings_cursor + 1, 0, actions.size())
+		KEY_ENTER, KEY_KP_ENTER:
+			bindings_capturing = true
+			bindings_message = ""
+		KEY_R:
+			KeyBindingsScript.restore_defaults()
+			KeyBindingsScript.save_bindings()
+			bindings_message = "Padrao restaurado e salvo."
+		KEY_ESCAPE, KEY_F12:
+			set_bindings_open(false)
+			get_viewport().set_input_as_handled()
+			return
+		_:
+			return
+	_emit_bindings_panel()
+	get_viewport().set_input_as_handled()
+
+func _apply_capture(binding: Dictionary) -> void:
+	var action: String = KeyBindingsScript.ACTIONS[bindings_cursor]
+	var resultado: Dictionary = KeyBindingsScript.rebind(action, binding)
+	bindings_capturing = false
+	if not bool(resultado.get("ok", false)):
+		bindings_message = "Tecla reservada do sistema, escolha outra."
+	else:
+		KeyBindingsScript.save_bindings()
+		var swapped := String(resultado.get("swapped_with", ""))
+		if swapped != "":
+			bindings_message = "Trocado com %s e salvo." % String(
+				KeyBindingsScript.LABELS[swapped])
+		else:
+			bindings_message = "Salvo."
+	_emit_bindings_panel()
+
 # --- Fase F: selecao de personagem / menu titulo ---
 
 func _load_characters() -> void:
@@ -249,7 +354,7 @@ func _show_select_banner() -> void:
 	var p1_nome: String = _characters[p1_character_index].display_name
 	var p2_nome: String = _characters[p2_character_index()].display_name
 	banner_requested.emit("JOGO DE LUTA",
-		"P1: %s  vs  %s  |  A/D escolhe, ENTER luta, F1 treino" % [p1_nome, p2_nome],
+		"P1: %s  vs  %s  |  A/D escolhe, ENTER luta, F1 treino, F12 controles" % [p1_nome, p2_nome],
 		Color(1.0, 0.85, 0.25), 999.0)
 
 func select_character(index: int) -> void:
