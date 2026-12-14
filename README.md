@@ -18,6 +18,16 @@ em componentes e uma **FSM Dimensional** para os lutadores.
 - Fase D concluída: dados dos 34 golpes em `data/moves/*.tres` (classe
   `MoveData`); balancear é editar o `.tres` do golpe, sem tocar em código.
 - Teste da Fase D passando: 5 checagens, 0 falhas.
+- Fase E concluída: throw completo (super throw agarra, tira vida, derruba; throw normal de perto LK+HP com arquivo de dados próprio `normal_throw.tres`, dano 120, e tech no mesmo comando), guard/stun com teste (guard break, dizzy, recuperação), IA do oponente reescrita (F4 liga/desliga; aproxima de longe e às vezes usa hadouken, pune de perto, bloqueia) e treino ampliado (F1 liga, F2 alterna o dummy desligado/parado/bloqueando, F3 reseta posições).
+- Comandos compostos finais: LP+LK dash, LK+HP throw/tech, LP+HK dodge, HK+HP charge de medidor segurando os dois.
+- Hot-reload no treino: ao salvar um `.tres` de golpe no editor, o jogo reaplica os números nos dois lutadores em até meio segundo, sem reiniciar a cena, e mostra "MOVE DATA RECARREGADO" (funciona rodando pelo editor; no jogo exportado não recarrega, mas também não dá erro).
+- Gravação do dummy no treino: F5 grava os inputs controlando o oponente (o Player1 fica parado; F5 de novo para) e F6 reproduz a sequência em loop, pra treinar defesa e punição. A gravação fica só na sessão — sair do treino apaga.
+- Fase F (núcleo do blueprint do FightingChampion, projeto resgatado do Replit) concluída em 2026-12-11: segundo personagem, Zoner de charge (segurar trás→frente+soco solta o projétil; baixo→cima+chute é o anti-aéreo; counter-hit dá ×1,5 de dano; o Zoner não solta 236/623 e o Equilibrado não solta charge), mistura de arquétipos Zoner/Grappler/Rushdown com triângulo de vantagem nos dados de cada personagem (no espelho o dano não muda; Zoner contra Equilibrado bate cerca de +9%), menu e seleção de personagem (tela de título, A/D escolhem, Enter luta, F8 volta pra seleção) e dificuldade da IA em níveis (F7 alterna Fácil/Normal/Difícil).
+- Wall jump e air dash concluídos em 2026-12-11: air dash com LP+LK no ar, uma vez por pulo, na direção segurada; wall cling encostado na parede segurando em direção a ela (gruda por cerca de 0,4s deslizando devagar) e wall jump com cima + direção contrária, ricocheteando pra fora do canto.
+- Frame meter e painel de frame data no treino concluídos em 2026-12-14: F11 liga/desliga no treino; o painel mostra nome do golpe, fase e frame atual, startup/active/recovery, hitstun/blockstun e vantagem on hit/on block medida na prática, com a barra de frames colorida por fase (startup ciano, active vermelho, recovery âmbar). Como os `.tres` atuais têm active/recovery zerados (a duração vem da animação), active/recovery são medidos ao vivo e a vantagem é medida frame a frame no jogo real.
+- Combo Trials no treino concluídos em 2026-12-12: F9 liga os trials e F10 pula pro próximo; o checklist na tela marca cada golpe que conecta e a tentativa reinicia se errar ou demorar. São 3 trials por personagem — Equilibrado: LP→LP→236, LP→HP→623 e LK→HK→214; Zoner: trials segurando a carga durante os normais e soltando o Blast/Flash.
+- Testes combinados: 169 checagens, 0 falhas, em 10 arquivos de teste (Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19 e frame data 38).
+- Falta da Fase F: os outros 4 lutadores do blueprint e arte própria (hoje o Zoner usa o mesmo sprite do Equilibrado, com cor verde). Fase G (replay/online) continua para depois, só se online virar objetivo.
 
 ## Arquitetura
 
@@ -58,7 +68,12 @@ transição é permitida.
   (shoryuken antes de hadouken).
 - Bloqueio, knockdown, wakeup, throw tech, dizzy, guard broken e wall splat.
 - Hitstop, scaling de combo, stun, guard meter e medidor de especial.
-- Modo treino com F1 e reinício com R.
+- Modo treino: F1 liga/desliga, F2 alterna o dummy (desligado/parado/bloqueando), F3 reseta as posições, F5 grava inputs controlando o oponente, F6 reproduz a gravação em loop, F9 liga os Combo Trials (checklist de sequências por personagem, 3 por lutador), F10 pula pro próximo trial e F11 liga o frame meter/painel de frame data (startup/active/recovery, hitstun/blockstun e vantagem on hit/on block medida); reinício com R. Com o treino ligado, salvar um `.tres` em `data/moves/` recarrega os números do golpe na hora (hot-reload), pra balancear sem fechar o jogo.
+- IA do oponente: F4 liga/desliga; aproxima de longe e às vezes usa hadouken, pune de perto e bloqueia ataques. F7 alterna a dificuldade (Fácil/Normal/Difícil).
+- Dois personagens jogáveis: Equilibrado (236/623) e Zoner de charge (trás→frente+soco, baixo→cima+chute), com mistura de arquétipos e triângulo de vantagem nos dados. Menu e seleção: tela de título, A/D escolhem o personagem, Enter luta, F8 volta pra seleção.
+- Mobilidade aérea: air dash com LP+LK no ar (uma vez por pulo), wall cling e wall jump pra sair do canto.
+- Throw normal de perto com LK+HP (e tech com o mesmo comando); super throw também agarra.
+- Comandos compostos: LP+LK dash, LK+HP throw/tech, LP+HK dodge, HK+HP charge de medidor segurando.
 
 ## Como rodar
 
@@ -70,11 +85,31 @@ transição é permitida.
 ```text
 godot --headless --path . --script res://tests/test_fase_b.gd
 godot --headless --path . --script res://tests/test_fase_d.gd
+godot --headless --path . --script res://tests/test_fase_e.gd
+godot --headless --path . --script res://tests/test_comandos.gd
+godot --headless --path . --script res://tests/test_hot_reload.gd
+godot --headless --path . --script res://tests/test_dummy_record.gd
+godot --headless --path . --script res://tests/test_fase_f.gd
+godot --headless --path . --script res://tests/test_wall_airdash.gd
+godot --headless --path . --script res://tests/test_combo_trials.gd
+godot --headless --path . --script res://tests/test_frame_data.gd
 ```
 
-Saída esperada: `TESTE FASE B OK` (18 checagens, 0 falhas) e
-`TESTE FASE D OK` (5 checagens, 0 falhas). Detalhes em
+Saída esperada: 169 checagens combinadas, 0 falhas — Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19 e frame data 38. Detalhes em
 [`tests/README.md`](tests/README.md).
+
+Ressalvas: a IA foi validada por teste headless, não em partida longa; o timing do hadouken dela pode precisar de ajuste em jogo. Wall jump/air dash também foram validados por teste, não jogando — a sensação no canto e o tempo grudado na parede ainda precisam de confirmação em jogo. O frame meter/painel de frame data também foi validado headless; legibilidade e posição na tela ainda precisam de confirmação jogando.
+
+## Projetos pesquisados e o que entrou
+
+Pesquisa diária de projetos de jogos de luta comparados com este jogo; só entra o que for aprovado.
+
+- **OmdLab** (https://github.com/omd24/OmdLab) — entrou: hot-reload dos `.tres` de move data no treino. Não usado: editor de animação frame a frame.
+- **OpenKumite** (https://github.com/openkumite/openkumite) — entrou: gravação/reprodução de inputs do dummy no treino (F5/F6). Não usado: rollback online e replay determinístico (Fase G, adiada).
+- **Ultimate MUGEN** (https://github.com/juninmd/ultimate-mugen) — entrou: Combo Trials no treino (F9/F10). Não usado: modos Arcade/Survival/Tag/Story, marketplace e importação de personagens M.U.G.E.N.
+- **Dangal** (https://forum.snapcraft.io/t/dangal-1-0-a-free-native-2d-fighting-game-for-linux/54877) — proposto, aguardando decisão: props destrutíveis/reativos no cenário. Não usado: roster de 10 lutadores, Arcade com história e boss, continues, ultra com cut-in e distribuição.
+- **FightingChampion** (projeto anterior do autor, resgatado do Replit) — entrou: blueprint da Fase F, com Zoner de charge, mistura de arquétipos e triângulo de vantagem, menu/seleção de personagem, IA em níveis de dificuldade, wall cling/wall jump e air dash. Não usado ainda: os outros 4 lutadores do blueprint e arte própria.
+- **SF3comp** (https://github.com/tmcleroy/sf3comp) — entrou: frame meter e painel de frame data no treino (F11). Não usado: dummy com bloqueio aleatório/após o 1º golpe e drill de hit-confirm, rewind/practice point, rollback online, replay com takeover e modos tag/ring out/survival.
 
 ## Plano de desenvolvimento
 
@@ -82,7 +117,8 @@ O plano a partir desta versão está em
 [`docs/plano-a-partir-da-versao-2.md`](docs/plano-a-partir-da-versao-2.md):
 congelar e medir a base, testes de regressão, limpeza sem mudar gameplay,
 dados de golpe centralizados em Resources, completar throw/guard/stun/IA/
-treino, conteúdo e menus, e online apenas no fim, se for objetivo.
+treino, conteúdo e menus (Fase F em andamento: núcleo do blueprint pronto,
+faltam os outros 4 lutadores e arte própria), e online apenas no fim, se for objetivo.
 
 ## Pendências conhecidas
 
