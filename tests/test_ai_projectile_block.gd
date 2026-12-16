@@ -27,6 +27,7 @@ func _init() -> void:
 	var ai = AIInputComponent.new()
 	ai.apply_level(2)
 	ai.block_chance = 1.0
+	ai.jump_over_chance = 0.0 # isola o block (pulo tem teste proprio)
 	ai.special_chance = 0.0
 	var d_proj = ai.decide(900.0, -1.0, false, 700.0)
 	check(d_proj["direction"].x == 1.0, "decide bloqueia projetil a 700px")
@@ -39,6 +40,7 @@ func _init() -> void:
 	var ai_hard = AIInputComponent.new()
 	ai_hard.apply_level(2)
 	ai_hard.block_chance = 1.0
+	ai_hard.jump_over_chance = 0.0
 	ai_hard.special_chance = 0.0
 	var f_hard := frames_ate_bloquear(ai_hard)
 	check(f_hard > 0 and f_hard <= 10,
@@ -47,6 +49,7 @@ func _init() -> void:
 	var ai_normal = AIInputComponent.new()
 	ai_normal.apply_level(1)
 	ai_normal.block_chance = 1.0
+	ai_normal.jump_over_chance = 0.0
 	ai_normal.special_chance = 0.0
 	var f_normal := frames_ate_bloquear(ai_normal)
 	check(f_normal > f_hard and f_normal <= 20,
@@ -55,6 +58,7 @@ func _init() -> void:
 	var ai_easy = AIInputComponent.new()
 	ai_easy.apply_level(0)
 	ai_easy.block_chance = 1.0
+	ai_easy.jump_over_chance = 0.0
 	ai_easy.special_chance = 0.0
 	var f_easy := frames_ate_bloquear(ai_easy)
 	check(f_easy > f_normal,
@@ -72,6 +76,7 @@ func _init() -> void:
 	var ai_segura = AIInputComponent.new()
 	ai_segura.apply_level(2)
 	ai_segura.block_chance = 1.0
+	ai_segura.jump_over_chance = 0.0
 	ai_segura.special_chance = 0.0
 	frames_ate_bloquear(ai_segura)
 	var segurou := true

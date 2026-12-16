@@ -51,14 +51,16 @@ func _apply_characters(p1_index: int, p2_index: int) -> void:
 	p1.apply_character(_characters[p1_index])
 	p2.apply_character(_characters[p2_index])
 
-func _set_override(fighter: Fighter, direction: Vector2, action: String) -> void:
+func _set_override(fighter: Fighter, direction: Vector2, action: String,
+		actions: Array = []) -> void:
 	var inp = fighter.get_component("InputComponent")
 	if not inp:
 		return
 	inp.override_active = true
 	inp.override_direction = direction
 	inp.override_held = ""
-	inp.override_just_pressed_list.clear()
+	# Dois botões no mesmo frame (dash LP+LK da IA).
+	inp.override_just_pressed_list = actions.duplicate()
 	inp.override_held_list.clear()
 	inp.override_just_released_list.clear()
 	if action != "":
@@ -74,8 +76,10 @@ func _tick_ai_for(ai: AIInputComponent, fighter: Fighter, target: Fighter) -> vo
 	if fsm:
 		attacking = "Attacking" in fsm.get_tags()
 	var proj_dist := AIInputComponent.incoming_projectile_distance(fighter)
-	var d := ai.tick(dist, facing, attacking, proj_dist)
-	_set_override(fighter, d["direction"], String(d["action"]))
+	var d := ai.tick(dist, facing, attacking, proj_dist,
+		AIInputComponent.is_neutral_ground(fighter))
+	_set_override(fighter, d["direction"], String(d["action"]),
+		d.get("actions", []))
 
 # Uma partida CPU x CPU. Retorna vencedor (0 empate, 1 P1, 2 P2),
 # rounds jogados, frames de luta e HP final dos dois.
@@ -149,6 +153,45 @@ func run_match(p1_index: int, p2_index: int, seed_value: int,
 	}
 
 func _reset_input_state(fighter: Fighter) -> void:
+	# Estado que vaza entre partidas e quebra a reprodutibilidade
+	# da mesma seed (charge grace, buffer de super jump, overrides).
+	fighter.air_dash_used = false
+	fighter.wall_cling_used = false
+	var inp = fighter.get_component("InputComponent")
+	if inp:
+		inp.override_direction = Vector2.ZERO
+		inp.override_just_pressed = ""
+		inp.override_held = ""
+		inp.override_just_pressed_list.clear()
+		inp.override_held_list.clear()
+		inp.override_just_released_list.clear()
+	var jump_move = fighter.find_child("JumpMove", true, false)
+	if jump_move:
+		jump_move._down_buffer_frames = 0
+	# Contadores de combo com timestamp da partida anterior: com o
+	# relogio virtual zerado, o timeout nunca vence e o guard/stun
+	# da partida nova herda o combo velho.
+	var guard_meter = fighter.get_component("GuardMeterComponent")
+	if guard_meter:
+		guard_meter._blocks_in_combo = 0
+		guard_meter._last_block_ms = 0
+		guard_meter._was_critical = false
+	var stun_system = fighter.get_component("StunSystemComponent")
+	if stun_system:
+		stun_system._hits_in_combo = 0
+		stun_system._last_hit_ms = 0
+		stun_system._was_critical = false
+	var cancel = fighter.get_component("CancelComponent")
+	if cancel:
+		cancel._special_cancels_used = 0
+		cancel._hit_confirmed = false
+		cancel._current_attack_name = ""
+	var attack = fighter.get_component("AttackComponent")
+	if attack:
+		attack._frames = 0
+		attack._launched = false
+		attack._active_ended = false
+		attack._recovered = false
 	var buf = fighter.get_component("InputBufferComponent")
 	if not buf:
 		return
@@ -158,8 +201,10 @@ func _reset_input_state(fighter: Fighter) -> void:
 		buf.history.last_consumed_time = 0
 	if buf.charge:
 		buf.charge._dir_charge_time = {"B": 0.0, "D": 0.0}
+		buf.charge._dir_drop_time = {"B": 0, "D": 0}
 		buf.charge._btn_charge_time.clear()
 	buf._pending_dir = ""
+	buf._pending_dir_start_ms = 0
 	buf._last_added_dir = ""
 	buf.last_query = {}
 

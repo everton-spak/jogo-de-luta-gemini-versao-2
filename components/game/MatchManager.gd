@@ -511,9 +511,13 @@ func _tick_ai() -> void:
 	if fsm:
 		attacking = "Attacking" in fsm.get_tags()
 	var proj_dist := AIInputComponent.incoming_projectile_distance(fighter_p2)
-	var d := _ai.tick(dist, facing if facing != 0.0 else -1.0, attacking, proj_dist)
+	var d := _ai.tick(dist, facing if facing != 0.0 else -1.0, attacking, proj_dist,
+		AIInputComponent.is_neutral_ground(fighter_p2))
 	inp.override_active = true
 	inp.override_direction = d["direction"]
+	# Dois botões no mesmo frame (dash LP+LK da IA); sobrescreve a
+	# lista a cada frame pra não sobrar botão velho no override.
+	inp.override_just_pressed_list = (d.get("actions", []) as Array).duplicate()
 	if d["action"] != "":
 		inp.override_just_pressed = d["action"]
 
@@ -696,7 +700,10 @@ func _reset_fighters_for_round() -> void:
 	_p2_regen_cooldown = 0.0
 
 func _clear_projectiles() -> void:
-	var scene_root := get_tree().current_scene if get_tree() else get_parent()
+	# No harness headless nao ha current_scene; sem o fallback o
+	# projetil da partida anterior vazava pra proxima.
+	var scene_root := get_tree().current_scene \
+		if get_tree() and get_tree().current_scene else get_parent()
 	if not scene_root:
 		return
 	for child in scene_root.get_children():
