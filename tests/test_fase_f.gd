@@ -39,7 +39,7 @@ func _init() -> void:
 	check(mm.phase == mm.Phase.SELECT, "abre na selecao de personagem")
 	check(p1.character_id == "balanced" and p2.character_id == "zoner", "padrao P1 balanced vs P2 zoner")
 	var blast_state = p2.find_child("StandHadoukenLight", true, false)
-	check(blast_state != null and blast_state.proj_damage == 70, "zoner usa zoner_blast_light.tres (proj 70)")
+	check(blast_state != null and blast_state.proj_damage == 65, "zoner usa zoner_blast_light.tres (proj 65, pacote 2)")
 	var flash_state = p2.find_child("ShoryukenLight", true, false)
 	check(flash_state != null and flash_state.damage == 95, "zoner usa zoner_flash_light.tres (dano 95)")
 	var p1_hadouken = p1.find_child("StandHadoukenLight", true, false)
@@ -48,7 +48,7 @@ func _init() -> void:
 	# Trocar selecao: P1 vira zoner, P2 vira balanced, dados restauram.
 	mm.select_character(1)
 	check(p1.character_id == "zoner" and p2.character_id == "balanced", "selecao troca os personagens")
-	check(p1.find_child("StandHadoukenLight", true, false).proj_damage == 70, "P1 zoner ganha blast")
+	check(p1.find_child("StandHadoukenLight", true, false).proj_damage == 65, "P1 zoner ganha blast (proj 65)")
 	check(p2.find_child("StandHadoukenLight", true, false).proj_damage == 75, "P2 balanced restaura hadouken original")
 	mm.select_character(0)
 	check(p1.character_id == "balanced" and p2.character_id == "zoner", "selecao volta ao padrao")

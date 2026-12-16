@@ -30,7 +30,8 @@ em componentes e uma **FSM Dimensional** para os lutadores.
 - Harness de balanceamento IA x IA + fuzz de inputs concluído em 2026-12-16 (ideia do Iron Verdict): ferramenta headless em `tools/run_balance.gd` que roda partidas CPU x CPU entre os personagens dos dois lados e mirrors, com seed fixa e relógio virtual (`SimClock`), e imprime win rate por matchup e por personagem; o modo fuzz injeta inputs aleatórios nos dois lutadores checando posição/HP/estado travado a cada frame. Não muda gameplay nem números.
 - IA bloqueia projétil de longe desde 2026-12-16: quando um projétil do oponente vem em direção a ela, a IA segura pra trás com a chance do nível (Fácil 30%, Normal 60%, Difícil 85%) após um atraso de reação igual ao intervalo de decisão do nível (42/18/8 frames); antes ela só bloqueava ataque de perto e caminhava pra dentro de cada blast/hadouken. Nenhum número de balanceamento mudou.
 - IA avança e pula entre projéteis desde 2026-12-16: da reação a projétil, uma fração vira pulo pra frente por cima dele (Fácil 10%, Normal 20%, Difícil 30% das reações; block continua majoritário e a queima-roupa ela bloqueia), e entre projéteis ela fecha distância com dash pra frente (LP+LK; chance Fácil 25%, Normal 55%, Difícil 85%) em vez de só caminhar e esperar o próximo blast — o Zoner da IA não avança de dash, mantém distância. No harness IA x IA (seed 12345, Difícil) o Zoner continua vencendo o Equilibrado, então o sinal de balanceamento fica pra decisão do autor; nenhum número mudou.
-- Testes combinados: 246 checagens, 0 falhas, em 14 arquivos de teste (Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34, harness de balanceamento 14, block de projétil da IA 14 e avanço/pulo da IA 15).
+- Balanceamento do Zoner, pacote 2 aplicado em 2026-12-16 (decisão do autor): blast leve dano 70 → 65 (abaixo do limite de 70 que gera chip no block, então bloquear o leve não custa mais vida; o pesado continua dando chip) e recovery 0,18s → 0,22s. Pesado, velocidade, counter-hit e triângulo intactos. No harness IA x IA (seed 12345, Difícil) o Zoner continua vencendo o Equilibrado dos dois lados, mas os rounds alongaram (37,5s → 51,4s e 38,8s → 42,0s de média); pacotes 1 (ritmo) e 3 (counter/triângulo) seguem como próximos candidatos, sem aplicar.
+- Testes combinados: 255 checagens, 0 falhas, em 15 arquivos de teste (Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34, harness de balanceamento 14, block de projétil da IA 14, avanço/pulo da IA 15 e blast do Zoner pacote 2 9).
 - Falta da Fase F: os outros 4 lutadores do blueprint e arte própria (hoje o Zoner usa o mesmo sprite do Equilibrado, com cor verde). Fase G (replay/online) continua para depois, só se online virar objetivo.
 
 ## Arquitetura
@@ -100,6 +101,7 @@ godot --headless --path . --script res://tests/test_combo_trials.gd
 godot --headless --path . --script res://tests/test_frame_data.gd
 godot --headless --path . --script res://tests/test_rebinding.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/test_balance_harness.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/test_zoner_blast_pacote2.gd
 ```
 
 Harness de balanceamento e fuzz (ferramenta, não é teste):
@@ -109,7 +111,7 @@ godot --headless --fixed-fps 60 --path . --script res://tools/run_balance.gd -- 
 godot --headless --fixed-fps 60 --path . --script res://tools/run_balance.gd -- --mode=fuzz --frames=36000 --seed=12345
 ```
 
-Saída esperada: 246 checagens combinadas, 0 falhas — Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34, harness de balanceamento 14, block de projétil da IA 14 e avanço/pulo da IA 15. Detalhes em
+Saída esperada: 255 checagens combinadas, 0 falhas — Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34, harness de balanceamento 14, block de projétil da IA 14, avanço/pulo da IA 15 e blast do Zoner pacote 2 9. Detalhes em
 [`tests/README.md`](tests/README.md).
 
 Ressalvas: a IA foi validada por teste headless, não em partida longa; o timing do hadouken dela pode precisar de ajuste em jogo. Wall jump/air dash também foram validados por teste, não jogando — a sensação no canto e o tempo grudado na parede ainda precisam de confirmação em jogo. O frame meter/painel de frame data também foi validado headless; legibilidade e posição na tela ainda precisam de confirmação jogando. O rebinding também foi validado headless; apertar as teclas de verdade no painel ainda precisa de confirmação jogando.
