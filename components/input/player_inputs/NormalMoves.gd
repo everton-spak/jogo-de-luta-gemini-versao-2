@@ -68,7 +68,7 @@ func check_execution_query(buffer: InputBuffer) -> Dictionary:
 # Procura a entrada mais antiga deste action no buffer e checa se já passaram
 # NORMAL_DELAY_MSEC desde então. Se sim, libera o firing do normal.
 func _is_aged_enough(history: InputHistoryComponent, action: String) -> bool:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimClock.now_msec()
 	for item in history._buffer:
 		if item["input"] == action:
 			return (now - int(item["timestamp"])) >= NORMAL_DELAY_MSEC

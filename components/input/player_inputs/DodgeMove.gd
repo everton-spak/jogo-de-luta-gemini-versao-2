@@ -44,10 +44,10 @@ func _physics_process(_delta: float) -> void:
 	if not input_comp:
 		return
 	if input_comp.is_action_just_pressed("left"):
-		_last_lr_tap_ms = Time.get_ticks_msec()
+		_last_lr_tap_ms = SimClock.now_msec()
 		_last_lr_tap_x = -1.0
 	elif input_comp.is_action_just_pressed("right"):
-		_last_lr_tap_ms = Time.get_ticks_msec()
+		_last_lr_tap_ms = SimClock.now_msec()
 		_last_lr_tap_x = 1.0
 
 func check_execution_query(buffer: InputBuffer) -> Dictionary:
@@ -63,7 +63,7 @@ func check_execution_query(buffer: InputBuffer) -> Dictionary:
 
 	# Anti-spam 2: cooldown a partir do FIM do dodge anterior.
 	# Calcula o "lockout total" = duração do dodge + cooldown.
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimClock.now_msec()
 	if _last_dodge_start_ms > 0:
 		var dodge_duration_ms: int = _get_dodge_duration_ms(buffer)
 		var total_lockout_ms: int = dodge_duration_ms + cooldown_msec
@@ -101,7 +101,7 @@ func _resolve_dir_x(buffer: InputBuffer) -> float:
 		if x != 0.0:
 			return x
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimClock.now_msec()
 
 	# 2. Tap tracker próprio (sem debounce do InputBuffer).
 	if _last_lr_tap_ms > 0 and (now - _last_lr_tap_ms) <= dir_leniency_msec:

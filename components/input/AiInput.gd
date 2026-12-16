@@ -47,6 +47,11 @@ var _rng := RandomNumberGenerator.new()
 func _init() -> void:
 	_rng.randomize()
 
+# Seed fixa para o harness de balanceamento IA x IA (reprodutivel).
+# No jogo normal ninguem chama: a IA continua aleatoria.
+func set_seed(value: int) -> void:
+	_rng.seed = value
+
 # Decisão pura/testável. Retorna {"direction": Vector2, "action": String}.
 # facing = sinal pra onde o lutador da IA olha (1 direita, -1 esquerda).
 func decide(distance: float, facing: float, target_attacking: bool) -> Dictionary:

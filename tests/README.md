@@ -92,3 +92,18 @@ hitstun neste jogo), com calculo teorico imediato quando o `.tres`
 definir active/recovery explicitos. Knockdown/juggle nao gera vantagem
 simples. Rode com
 `godot --headless --path . --script res://tests/test_frame_data.gd`.
+
+## Harness de balanceamento IA x IA + fuzz
+
+`test_balance_harness.gd` (14 checagens): relogio virtual
+(`SimClock`, desligado = relogio real), seed fixa na IA, partida
+CPU x CPU deterministica (mesma seed = mesmo vencedor, frames e HP
+final), round-robin curto com relatorio de win rate e fuzz curto
+sem violacoes. Rode com `--fixed-fps` pra simular rapido:
+`godot --headless --fixed-fps 60 --path . --script res://tests/test_balance_harness.gd`.
+
+A ferramenta em si fica em `tools/run_balance.gd`:
+`--mode=sim --matches=4 --rounds=2 --level=2 --seed=12345` roda o
+round-robin (balanced/zoner dos dois lados e mirrors) e imprime o
+win rate; `--mode=fuzz --frames=36000 --seed=12345` injeta inputs
+aleatorios nos dois lutadores checando invariantes a cada frame.

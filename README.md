@@ -27,7 +27,8 @@ em componentes e uma **FSM Dimensional** para os lutadores.
 - Frame meter e painel de frame data no treino concluídos em 2026-12-14: F11 liga/desliga no treino; o painel mostra nome do golpe, fase e frame atual, startup/active/recovery, hitstun/blockstun e vantagem on hit/on block medida na prática, com a barra de frames colorida por fase (startup ciano, active vermelho, recovery âmbar). Como os `.tres` atuais têm active/recovery zerados (a duração vem da animação), active/recovery são medidos ao vivo e a vantagem é medida frame a frame no jogo real.
 - Combo Trials no treino concluídos em 2026-12-12: F9 liga os trials e F10 pula pro próximo; o checklist na tela marca cada golpe que conecta e a tentativa reinicia se errar ou demorar. São 3 trials por personagem — Equilibrado: LP→LP→236, LP→HP→623 e LK→HK→214; Zoner: trials segurando a carga durante os normais e soltando o Blast/Flash.
 - Rebinding de controles do P1 concluído em 2026-12-14 (ideia do Castagne): F12 na tela de seleção abre o painel pra remapear direções e LP/HP/LK/HK pra outra tecla ou botão de gamepad; conflito troca os bindings, R restaura o padrão (setas + A/D/S/Z) e a escolha fica salva em `user://key_bindings.cfg`, carregada ao abrir o jogo.
-- Testes combinados: 203 checagens, 0 falhas, em 11 arquivos de teste (Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38 e rebinding 34).
+- Harness de balanceamento IA x IA + fuzz de inputs concluído em 2026-12-16 (ideia do Iron Verdict): ferramenta headless em `tools/run_balance.gd` que roda partidas CPU x CPU entre os personagens dos dois lados e mirrors, com seed fixa e relógio virtual (`SimClock`), e imprime win rate por matchup e por personagem; o modo fuzz injeta inputs aleatórios nos dois lutadores checando posição/HP/estado travado a cada frame. Não muda gameplay nem números.
+- Testes combinados: 217 checagens, 0 falhas, em 12 arquivos de teste (Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34 e harness de balanceamento 14).
 - Falta da Fase F: os outros 4 lutadores do blueprint e arte própria (hoje o Zoner usa o mesmo sprite do Equilibrado, com cor verde). Fase G (replay/online) continua para depois, só se online virar objetivo.
 
 ## Arquitetura
@@ -96,9 +97,17 @@ godot --headless --path . --script res://tests/test_wall_airdash.gd
 godot --headless --path . --script res://tests/test_combo_trials.gd
 godot --headless --path . --script res://tests/test_frame_data.gd
 godot --headless --path . --script res://tests/test_rebinding.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/test_balance_harness.gd
 ```
 
-Saída esperada: 203 checagens combinadas, 0 falhas — Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38 e rebinding 34. Detalhes em
+Harness de balanceamento e fuzz (ferramenta, não é teste):
+
+```text
+godot --headless --fixed-fps 60 --path . --script res://tools/run_balance.gd -- --mode=sim --matches=4 --rounds=2 --level=2 --seed=12345
+godot --headless --fixed-fps 60 --path . --script res://tools/run_balance.gd -- --mode=fuzz --frames=36000 --seed=12345
+```
+
+Saída esperada: 217 checagens combinadas, 0 falhas — Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34 e harness de balanceamento 14. Detalhes em
 [`tests/README.md`](tests/README.md).
 
 Ressalvas: a IA foi validada por teste headless, não em partida longa; o timing do hadouken dela pode precisar de ajuste em jogo. Wall jump/air dash também foram validados por teste, não jogando — a sensação no canto e o tempo grudado na parede ainda precisam de confirmação em jogo. O frame meter/painel de frame data também foi validado headless; legibilidade e posição na tela ainda precisam de confirmação jogando. O rebinding também foi validado headless; apertar as teclas de verdade no painel ainda precisa de confirmação jogando.
@@ -113,6 +122,8 @@ Pesquisa diária de projetos de jogos de luta comparados com este jogo; só entr
 - **Dangal** (https://forum.snapcraft.io/t/dangal-1-0-a-free-native-2d-fighting-game-for-linux/54877) — proposto, aguardando decisão: props destrutíveis/reativos no cenário. Não usado: roster de 10 lutadores, Arcade com história e boss, continues, ultra com cut-in e distribuição.
 - **FightingChampion** (projeto anterior do autor, resgatado do Replit) — entrou: blueprint da Fase F, com Zoner de charge, mistura de arquétipos e triângulo de vantagem, menu/seleção de personagem, IA em níveis de dificuldade, wall cling/wall jump e air dash. Não usado ainda: os outros 4 lutadores do blueprint e arte própria.
 - **SF3comp** (https://github.com/tmcleroy/sf3comp) — entrou: frame meter e painel de frame data no treino (F11). Não usado: dummy com bloqueio aleatório/após o 1º golpe e drill de hit-confirm, rewind/practice point, rollback online, replay com takeover e modos tag/ring out/survival.
+- **DareFightingICE** (https://www.ice.ci.ritsumei.ac.jp/~ftgaic/index-2.html) — na lista, não usado ainda (decisão de 2026-12-15): cues de áudio acessíveis propostos e adiados. Não usado: plataforma de IA de pesquisa.
+- **Iron Verdict** (https://github.com/CptNope/Iron-Verdict) — entrou: harness de balanceamento por simulação IA x IA + fuzz de inputs (`tools/run_balance.gd`). Não usado: Story/Arcade/Survival/Team Battle, tutorial interativo, botão de especial com um botão, replays por código e online lockstep.
 
 ### Pesquisa inicial (08/12/2026)
 

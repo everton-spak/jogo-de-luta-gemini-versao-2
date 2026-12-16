@@ -15,7 +15,7 @@ func _on_initialized() -> void:
 func is_sequence_buffered(sequence: Array, ignore_action_buttons: bool = false, window_msec: int = 0) -> bool:
 	if not history: return false
 
-	var cutoff = Time.get_ticks_msec() - (window_msec if window_msec > 0 else history.buffer_window_msec)
+	var cutoff = SimClock.now_msec() - (window_msec if window_msec > 0 else history.buffer_window_msec)
 	var seq_index = sequence.size() - 1
 
 	for i in range(history._buffer.size() - 1, -1, -1):

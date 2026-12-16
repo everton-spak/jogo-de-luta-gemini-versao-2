@@ -46,7 +46,7 @@ func capture(_delta: float) -> void:
 	# Isso evita que "F" de 1 frame (ao soltar DF liberando uma tecla por vez)
 	# complete acidentalmente uma sequência de Hadoken.
 	var dir_string = interpreter.get_direction_string()
-	var now = Time.get_ticks_msec()
+	var now = SimClock.now_msec()
 
 	if dir_string != _pending_dir:
 		_pending_dir = dir_string

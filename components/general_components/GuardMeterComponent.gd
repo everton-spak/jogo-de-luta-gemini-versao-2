@@ -71,7 +71,7 @@ func consume_from_block(attack_level: String) -> bool:
 		if fsm and "GuardBroken" in fsm.get_tags():
 			return false
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimClock.now_msec()
 	# Reseta contador de combo de blocks se passou do timeout.
 	if (now - _last_block_ms) > combo_timeout_msec:
 		_blocks_in_combo = 0
@@ -110,7 +110,7 @@ func _physics_process(delta: float) -> void:
 	if not guard_bar or guard_bar.current_value >= guard_bar.max_value:
 		return
 	# Regen só começa após regen_delay_msec sem bloquear.
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimClock.now_msec()
 	if (now - _last_block_ms) < regen_delay_msec:
 		return
 

@@ -47,7 +47,7 @@ func _resolve_strength_button(buffer: InputBuffer, prefix: String, window: int =
 # Botao envelhecido no buffer (mesma espera de 34ms dos normais): da tempo
 # do segundo botao de um composto chegar sem o especial roubar o primeiro.
 func _button_aged(buffer: InputBuffer, button: String, msec: int = 34) -> bool:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimClock.now_msec()
 	for item in buffer.history._buffer:
 		if item["input"] == button:
 			return (now - int(item["timestamp"])) >= msec

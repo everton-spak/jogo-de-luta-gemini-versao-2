@@ -79,7 +79,7 @@ func add_from_hit(attack_level: String) -> bool:
 		if fsm and "Dizzy" in fsm.get_tags():
 			return false
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimClock.now_msec()
 	# Reseta contador de combo se passou do timeout.
 	if (now - _last_hit_ms) > combo_timeout_msec:
 		_hits_in_combo = 0
@@ -117,7 +117,7 @@ func _physics_process(delta: float) -> void:
 	if not stun_bar or stun_bar.current_value <= 0.0:
 		return
 	# Decay só começa após decay_delay_msec sem tomar hit.
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimClock.now_msec()
 	if (now - _last_hit_ms) < decay_delay_msec:
 		return
 

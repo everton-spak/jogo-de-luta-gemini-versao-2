@@ -31,7 +31,7 @@ func _on_initialized() -> void:
 	
 func _physics_process(delta: float) -> void:
 	# Captura o tempo atual do motor do jogo (ex: 15400 milissegundos desde que o jogo abriu)
-	var current_time = Time.get_ticks_msec()
+	var current_time = SimClock.now_msec()
 	
 	# ==========================================
 	# PARTE 1: PROCESSAMENTO DE DIREÇÕES

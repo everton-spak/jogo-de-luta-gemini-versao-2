@@ -68,7 +68,7 @@ func _physics_process(_delta: float) -> void:
 	if not has_eligible:
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimClock.now_msec()
 	if (now - _last_splat_ms) < cooldown_msec:
 		return
 	_last_splat_ms = now
