@@ -113,7 +113,7 @@ func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null) -> bool
 	# PASSO 3.5 (Fase F): triangulo de arquetipos + counter-hit.
 	# Espelho/sem CharacterData = 1.0 (numeros atuais intactos).
 	# Counter-hit: acertar o defensor durante o ataque dele, se o
-	# personagem atacante tiver counter_hit_multiplier > 1 (Zoner: 1.5).
+	# personagem atacante tiver counter_hit_multiplier > 1 (Zoner: 1.25).
 	last_damage_multiplier = 1.0
 	last_counter_hit = false
 	var atk_data = hit_node.fighter.get("character_data") if hit_node.fighter else null

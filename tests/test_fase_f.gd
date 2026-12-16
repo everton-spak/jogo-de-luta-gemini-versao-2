@@ -25,7 +25,7 @@ func _init() -> void:
 	# Zoner (0.7) vence Rushdown; balanced e 0.5 rushdown -> zoner em vantagem.
 	check(zoner.damage_multiplier_vs(balanced) > 1.0, "zoner tem vantagem no triangulo vs balanced")
 	check(balanced.damage_multiplier_vs(zoner) < 1.0, "balanced em desvantagem vs zoner")
-	check(zoner.counter_hit_multiplier == 1.5, "counter-hit do zoner = 1.5")
+	check(zoner.counter_hit_multiplier == 1.25, "counter-hit do zoner = 1.25 (pacote 3)")
 	check(balanced.counter_hit_multiplier == 1.0, "balanced sem counter-hit especial")
 
 	# --- Cena: selecao abre, P1 balanced vs P2 zoner por padrao ---

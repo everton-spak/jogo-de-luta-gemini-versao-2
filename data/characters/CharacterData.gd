@@ -16,7 +16,8 @@ extends Resource
 @export_range(0.0, 1.0) var rushdown_mix: float = 0.33
 
 @export_group("Identidade")
-# 1.0 = sem counter-hit especial. Zoner usa 1.5 (blueprint).
+# 1.0 = sem counter-hit especial. Zoner usa 1.25 (blueprint era 1.5;
+# pacote 3 de balanceamento, 2026-12-16).
 @export var counter_hit_multiplier: float = 1.0
 # Cor aplicada sobre o sprite (multiplica a cor base da cena).
 @export var tint: Color = Color.WHITE
@@ -25,8 +26,9 @@ extends Resource
 @export var move_data_overrides: Dictionary = {}
 
 # Quanto o triangulo pesa no dano: vantagem liquida maxima teorica e 1.0
-# (arquetipo puro contra o arquetipo que ele vence), entao o teto e +50%.
-const TRIANGLE_WEIGHT: float = 0.5
+# (arquetipo puro contra o arquetipo que ele vence), entao o teto e +35%
+# (era 0.5/+50%; pacote 3 de balanceamento, 2026-12-16).
+const TRIANGLE_WEIGHT: float = 0.35
 
 func mix_sum() -> float:
 	return zoner_mix + grappler_mix + rushdown_mix
