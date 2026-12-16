@@ -510,7 +510,8 @@ func _tick_ai() -> void:
 	var fsm = fighter_p1.get("root_fsm")
 	if fsm:
 		attacking = "Attacking" in fsm.get_tags()
-	var d := _ai.tick(dist, facing if facing != 0.0 else -1.0, attacking)
+	var proj_dist := AIInputComponent.incoming_projectile_distance(fighter_p2)
+	var d := _ai.tick(dist, facing if facing != 0.0 else -1.0, attacking, proj_dist)
 	inp.override_active = true
 	inp.override_direction = d["direction"]
 	if d["action"] != "":

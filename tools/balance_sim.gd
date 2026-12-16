@@ -73,7 +73,8 @@ func _tick_ai_for(ai: AIInputComponent, fighter: Fighter, target: Fighter) -> vo
 	var fsm = fighter.target_fighter.get("root_fsm") if fighter.target_fighter else null
 	if fsm:
 		attacking = "Attacking" in fsm.get_tags()
-	var d := ai.tick(dist, facing, attacking)
+	var proj_dist := AIInputComponent.incoming_projectile_distance(fighter)
+	var d := ai.tick(dist, facing, attacking, proj_dist)
 	_set_override(fighter, d["direction"], String(d["action"]))
 
 # Uma partida CPU x CPU. Retorna vencedor (0 empate, 1 P1, 2 P2),

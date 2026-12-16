@@ -22,6 +22,16 @@ func _ready() -> void:
 	if _hit_area and not _hit_area.area_entered.is_connected(_on_hit_area_entered):
 		_hit_area.area_entered.connect(_on_hit_area_entered)
 
+# Leituras pra IA decidir bloquear projétil de longe (AiInput.gd).
+func is_active() -> bool:
+	return _active and not _dead
+
+func owner_fighter() -> Node:
+	return _hitbox.fighter if _hitbox else null
+
+func velocity_x() -> float:
+	return _direction * _speed if _active else 0.0
+
 func launch(dir: float, speed: float, attacker: Node, dmg: int, hitstun: float, knockback: Vector2, speed_y: float = 0.0) -> void:
 	_direction = dir
 	_speed = speed

@@ -28,7 +28,8 @@ em componentes e uma **FSM Dimensional** para os lutadores.
 - Combo Trials no treino concluídos em 2026-12-12: F9 liga os trials e F10 pula pro próximo; o checklist na tela marca cada golpe que conecta e a tentativa reinicia se errar ou demorar. São 3 trials por personagem — Equilibrado: LP→LP→236, LP→HP→623 e LK→HK→214; Zoner: trials segurando a carga durante os normais e soltando o Blast/Flash.
 - Rebinding de controles do P1 concluído em 2026-12-14 (ideia do Castagne): F12 na tela de seleção abre o painel pra remapear direções e LP/HP/LK/HK pra outra tecla ou botão de gamepad; conflito troca os bindings, R restaura o padrão (setas + A/D/S/Z) e a escolha fica salva em `user://key_bindings.cfg`, carregada ao abrir o jogo.
 - Harness de balanceamento IA x IA + fuzz de inputs concluído em 2026-12-16 (ideia do Iron Verdict): ferramenta headless em `tools/run_balance.gd` que roda partidas CPU x CPU entre os personagens dos dois lados e mirrors, com seed fixa e relógio virtual (`SimClock`), e imprime win rate por matchup e por personagem; o modo fuzz injeta inputs aleatórios nos dois lutadores checando posição/HP/estado travado a cada frame. Não muda gameplay nem números.
-- Testes combinados: 217 checagens, 0 falhas, em 12 arquivos de teste (Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34 e harness de balanceamento 14).
+- IA bloqueia projétil de longe desde 2026-12-16: quando um projétil do oponente vem em direção a ela, a IA segura pra trás com a chance do nível (Fácil 30%, Normal 60%, Difícil 85%) após um atraso de reação igual ao intervalo de decisão do nível (42/18/8 frames); antes ela só bloqueava ataque de perto e caminhava pra dentro de cada blast/hadouken. Nenhum número de balanceamento mudou.
+- Testes combinados: 231 checagens, 0 falhas, em 13 arquivos de teste (Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34, harness de balanceamento 14 e block de projétil da IA 14).
 - Falta da Fase F: os outros 4 lutadores do blueprint e arte própria (hoje o Zoner usa o mesmo sprite do Equilibrado, com cor verde). Fase G (replay/online) continua para depois, só se online virar objetivo.
 
 ## Arquitetura
@@ -107,7 +108,7 @@ godot --headless --fixed-fps 60 --path . --script res://tools/run_balance.gd -- 
 godot --headless --fixed-fps 60 --path . --script res://tools/run_balance.gd -- --mode=fuzz --frames=36000 --seed=12345
 ```
 
-Saída esperada: 217 checagens combinadas, 0 falhas — Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34 e harness de balanceamento 14. Detalhes em
+Saída esperada: 231 checagens combinadas, 0 falhas — Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34, harness de balanceamento 14 e block de projétil da IA 14. Detalhes em
 [`tests/README.md`](tests/README.md).
 
 Ressalvas: a IA foi validada por teste headless, não em partida longa; o timing do hadouken dela pode precisar de ajuste em jogo. Wall jump/air dash também foram validados por teste, não jogando — a sensação no canto e o tempo grudado na parede ainda precisam de confirmação em jogo. O frame meter/painel de frame data também foi validado headless; legibilidade e posição na tela ainda precisam de confirmação jogando. O rebinding também foi validado headless; apertar as teclas de verdade no painel ainda precisa de confirmação jogando.
