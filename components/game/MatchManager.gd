@@ -512,7 +512,8 @@ func _tick_ai() -> void:
 		attacking = "Attacking" in fsm.get_tags()
 	var proj_dist := AIInputComponent.incoming_projectile_distance(fighter_p2)
 	var d := _ai.tick(dist, facing if facing != 0.0 else -1.0, attacking, proj_dist,
-		AIInputComponent.is_neutral_ground(fighter_p2))
+		AIInputComponent.is_neutral_ground(fighter_p2),
+		AIInputComponent.context_for(fighter_p2, fighter_p1))
 	inp.override_active = true
 	inp.override_direction = d["direction"]
 	# Dois botões no mesmo frame (dash LP+LK da IA); sobrescreve a

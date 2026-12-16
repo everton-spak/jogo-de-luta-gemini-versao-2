@@ -179,3 +179,7 @@ func _current_attack_connected() -> bool:
 	# Flag interna setada pelo signal attack_connected do hitbox (auto-plugado
 	# no _on_initialized) e resetada a cada novo ataque (em register_cancel).
 	return _hit_confirmed
+
+# Leitura publica pra IA confirmar combo sem acessar a flag privada.
+func is_hit_confirmed() -> bool:
+	return _hit_confirmed

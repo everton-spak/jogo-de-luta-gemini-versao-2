@@ -77,7 +77,8 @@ func _tick_ai_for(ai: AIInputComponent, fighter: Fighter, target: Fighter) -> vo
 		attacking = "Attacking" in fsm.get_tags()
 	var proj_dist := AIInputComponent.incoming_projectile_distance(fighter)
 	var d := ai.tick(dist, facing, attacking, proj_dist,
-		AIInputComponent.is_neutral_ground(fighter))
+		AIInputComponent.is_neutral_ground(fighter),
+		AIInputComponent.context_for(fighter, target))
 	_set_override(fighter, d["direction"], String(d["action"]),
 		d.get("actions", []))
 
@@ -165,6 +166,16 @@ func _reset_input_state(fighter: Fighter) -> void:
 		inp.override_just_pressed_list.clear()
 		inp.override_held_list.clear()
 		inp.override_just_released_list.clear()
+	var dodge_move = fighter.find_child("DodgeMove", true, false)
+	if dodge_move:
+		# Timestamp do cooldown do dodge: com o relogio virtual zerado,
+		# a partida seguinte herdaria o lockout da anterior.
+		dodge_move._last_dodge_start_ms = 0
+		dodge_move._last_lr_tap_ms = 0
+		dodge_move._last_lr_tap_x = 0.0
+	var wall_splat = fighter.get_component("WallSplatComponent")
+	if wall_splat:
+		wall_splat._last_splat_ms = 0
 	var jump_move = fighter.find_child("JumpMove", true, false)
 	if jump_move:
 		jump_move._down_buffer_frames = 0

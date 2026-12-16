@@ -53,6 +53,7 @@ func play_flash(type: String, duration: float = 0.15) -> void:
 # que esmaece em `lifetime` segundos.
 func spawn_ghost(type: String = "cancel", lifetime: float = 0.2) -> void:
 	if not sprite or not sprite.sprite_frames: return
+	if not get_tree().current_scene: return
 
 	var ghost := AnimatedSprite2D.new()
 	ghost.sprite_frames = sprite.sprite_frames

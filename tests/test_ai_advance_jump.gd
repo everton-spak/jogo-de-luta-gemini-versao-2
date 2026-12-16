@@ -17,6 +17,7 @@ func nova_ai(level: int) -> AIInputComponent:
 	var ai = AIInputComponent.new()
 	ai.apply_level(level)
 	ai.special_chance = 0.0 # isola avanço/pulo do especial
+	ai.dodge_chance = 0.0 # dodge tem teste proprio (test_ai_pressure)
 	return ai
 
 func eh_dash(d: Dictionary) -> bool:
@@ -61,8 +62,9 @@ func _init() -> void:
 	var ai_perto = nova_ai(2)
 	ai_perto.advance_chance = 1.0
 	var d_perto = ai_perto.decide(150.0, -1.0, false)
-	check(not eh_dash(d_perto) and d_perto["action"] in ["punch_light", "kick_light"],
-		"de perto a IA pressiona com golpe leve, sem dash")
+	check(not eh_dash(d_perto) and d_perto["action"] in [
+			"punch_light", "kick_light", "punch_heavy", "kick_heavy"],
+		"de perto a IA pressiona com golpe (mix leve/baixo/forte), sem dash")
 
 	# --- Zoner da IA não avança de dash (mantém distância) ---
 	var ai_zoner = nova_ai(2)

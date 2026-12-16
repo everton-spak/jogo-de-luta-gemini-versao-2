@@ -22,6 +22,15 @@ extends Component
 #   frente (LP+LK) com a chance do nível, em vez de só caminhar e
 #   esperar o próximo blast (perdia devagar pra chip/guard). O Zoner
 #   da IA não avança de dash: o plano dele é manter distância.
+# - pressão de perto (contexto de luta via context_for): o alcance
+#   real dos normais é ~140px, mas close_range é 220 — a IA antiga
+#   atacava no vazio entre 140-220px, parada, só com golpe leve
+#   sorteado a cada decisão, sem heavy/throw/cancel. Agora ela entra
+#   no alcance (poke baixo agachado chega a ~180px), confirma combo
+#   quando o golpe conecta (leve -> forte -> especial), tenta throw
+#   (LK+HP) contra quem bloqueia muito, pune recovery de blast/flash
+#   ao alcance e não solta hadouken a queima-roupa. Chances por nível:
+#   Fácil pressiona pouco, Difícil converte quase sempre.
 
 @export var close_range: float = 220.0
 @export var far_range: float = 520.0
@@ -38,6 +47,21 @@ extends Component
 # Chance de fechar distância com dash pra frente entre projéteis.
 @export var advance_chance: float = 0.55
 @export var special_chance: float = 0.35
+# Pressão de perto: chance de confirmar combo/punir recovery quando a
+# janela aparece; throw_chance é a fração das decisões de perto contra
+# bloqueador que viram throw em vez de golpe.
+@export var pressure_chance: float = 0.55
+@export var throw_chance: float = 0.3
+# Fracao das reacoes a projetil que viram dodge pra frente (LP+HK,
+# i-frames) atravessando o blast, em vez de block/pulo.
+@export var dodge_chance: float = 0.15
+# Alcance real de pressão: normais em pé conectam até ~140px (hitbox
+# 78+32 + hurtbox 30); poke baixo agachado até ~180px. Atacar além
+# disso é whiff parado — melhor continuar entrando.
+@export var pressure_range: float = 150.0
+@export var poke_range: float = 190.0
+@export var throw_range: float = 135.0
+@export var punish_range: float = 340.0
 @export var decision_interval_frames: int = 18
 # Fase F: agressividade (chance de atacar de perto) e personagem da IA.
 # Defaults = comportamento atual (nivel Normal); apply_level muda.
@@ -46,9 +70,9 @@ var character_id: String = "balanced"
 var level: int = 1 # 0 Facil, 1 Normal, 2 Dificil
 
 const LEVELS := [
-	{"nome": "FACIL", "interval": 42, "block": 0.3, "jump": 0.1, "advance": 0.25, "special": 0.15, "aggression": 0.45},
-	{"nome": "NORMAL", "interval": 18, "block": 0.6, "jump": 0.2, "advance": 0.55, "special": 0.35, "aggression": 1.0},
-	{"nome": "DIFICIL", "interval": 8, "block": 0.85, "jump": 0.3, "advance": 0.85, "special": 0.55, "aggression": 1.0},
+	{"nome": "FACIL", "interval": 42, "block": 0.3, "jump": 0.1, "advance": 0.25, "special": 0.15, "aggression": 0.45, "pressure": 0.2, "throw": 0.1, "dodge": 0.05},
+	{"nome": "NORMAL", "interval": 18, "block": 0.6, "jump": 0.2, "advance": 0.55, "special": 0.35, "aggression": 1.0, "pressure": 0.55, "throw": 0.3, "dodge": 0.15},
+	{"nome": "DIFICIL", "interval": 8, "block": 0.85, "jump": 0.3, "advance": 0.85, "special": 0.55, "aggression": 1.0, "pressure": 0.9, "throw": 0.65, "dodge": 0.45},
 ]
 
 # Dificuldade parametrizada (blueprint: reacao 1,0s->0,2s, agressividade
@@ -62,6 +86,9 @@ func apply_level(novo_level: int) -> String:
 	advance_chance = float(cfg["advance"])
 	special_chance = float(cfg["special"])
 	aggression = float(cfg["aggression"])
+	pressure_chance = float(cfg["pressure"])
+	throw_chance = float(cfg["throw"])
+	dodge_chance = float(cfg["dodge"])
 	return String(cfg["nome"])
 
 var _cooldown: int = 0
@@ -77,10 +104,25 @@ var _proj_blocking: bool = false
 # Reação escolhida pra este projétil: "block" ou "jump" (travada).
 var _proj_mode: String = ""
 var _proj_jumped: bool = false
+var _proj_dodged: bool = false
+var _proj_air_attacked: bool = false
+var _last_proj_distance: float = INF
 var _proj_jump_timer: int = 0
 # Frames até poder tentar outro dash de avanço (dash dura ~16+ frames;
 # sem isso a IA apertaria LP+LK no meio do dash e sairia normal).
 var _dash_cooldown: int = 0
+# Pressão: episódio de combo/punish já decidido (rola uma vez por
+# janela, não a cada frame) e atraso de reação por nível.
+var _combo_episode_done: bool = false
+var _combo_react_timer: int = -1
+var _punish_episode_done: bool = false
+var _punish_react_timer: int = -1
+var _throw_cooldown: int = 0
+var _target_block_frames: int = 0
+# Apos dash de avanco, segura frente pra emendar no Run (680px/s) ate
+# entrar no alcance de pressao; sem isso a proxima decisao mudava a
+# direcao, o dash terminava em Idle e a aproximacao morria no caminho.
+var _advance_hold_frames: int = 0
 
 func _init() -> void:
 	_rng.randomize()
@@ -115,6 +157,8 @@ static func incoming_projectile_distance(fighter: Node2D) -> float:
 # quem injeta (MatchManager/harness) usa "actions" no override.
 func _dash_forward(facing: float) -> Dictionary:
 	_dash_cooldown = 28
+	if character_id != "zoner":
+		_advance_hold_frames = 55
 	return {"direction": Vector2(facing, 0), "action": "",
 		"actions": ["punch_light", "kick_light"]}
 
@@ -140,44 +184,227 @@ static func is_neutral_ground(fighter: Node2D) -> bool:
 			return false
 	return "Ground" in tags or "Neutral" in tags or "Stand" in tags
 
+# Contexto de luta lido dos dois lutadores (tags da FSM, leaf ativo,
+# fase do golpe, hit-confirm). Quem injeta a IA (MatchManager/harness)
+# passa isso pro tick; sem contexto a IA decide só por distância, como
+# antes. Somente leitura: não altera estado nenhum.
+static func context_for(fighter: Node2D, target: Node2D) -> Dictionary:
+	var ctx := {}
+	if fighter:
+		var fsm = fighter.get("root_fsm")
+		var tags: Array = fsm.get_tags() if fsm else []
+		var leaf = fsm.get_active_leaf() if fsm and fsm.has_method("get_active_leaf") else null
+		ctx["self_attacking"] = "Attacking" in tags
+		ctx["self_airborne"] = "Airborne" in tags
+		ctx["self_state"] = String(leaf.name) if leaf else ""
+		ctx["self_tier"] = int(leaf.get("cancel_tier_dim")) if leaf else 0
+		var cancel = fighter.get_component("CancelComponent") \
+			if fighter.has_method("get_component") else null
+		ctx["self_hit_confirmed"] = cancel != null \
+			and cancel.has_method("is_hit_confirmed") \
+			and cancel.is_hit_confirmed()
+		ctx["self_cornered"] = fighter.has_method("wall_side") \
+			and float(fighter.wall_side()) != 0.0
+	if target:
+		var tfsm = target.get("root_fsm")
+		var ttags: Array = tfsm.get_tags() if tfsm else []
+		var tleaf = tfsm.get_active_leaf() if tfsm and tfsm.has_method("get_active_leaf") else null
+		var tattack = target.get_component("AttackComponent") \
+			if target.has_method("get_component") else null
+		var phase := String(tattack.current_phase()) \
+			if tattack and tattack.has_method("current_phase") else "none"
+		var in_recovery := phase == "recovery"
+		if tleaf and tleaf.get("_in_recovery") == true:
+			in_recovery = true # blast/hadouken no recovery_time pos-animacao
+		if tleaf and String(tleaf.get("type_dim")) == "shoryuken" \
+			and "Airborne" in ttags and target.velocity.y > 0.0:
+			in_recovery = true # flash/shoryuken descendo: janela de punish
+		ctx["target_attacking"] = "Attacking" in ttags
+		ctx["target_blocking"] = "Blocking" in ttags
+		ctx["target_hurt"] = "Hurt" in ttags or "Juggling" in ttags
+		ctx["target_knockdown"] = "Knockdown" in ttags
+		ctx["target_airborne"] = "Airborne" in ttags
+		ctx["target_state"] = String(tleaf.name) if tleaf else ""
+		ctx["target_phase"] = phase
+		ctx["target_recovery"] = "Attacking" in ttags and in_recovery
+		ctx["target_cornered"] = target.has_method("wall_side") \
+			and float(target.wall_side()) != 0.0
+		var tinput = target.get_component("InputComponent") \
+			if target.has_method("get_component") else null
+		var away := signf(target.global_position.x - fighter.global_position.x) \
+			if fighter else 0.0
+		ctx["target_holding_back"] = tinput != null and away != 0.0 \
+			and tinput.get_movement_direction().x * away > 0.5
+	return ctx
+
+
+# Throw normal = composto LK+HP (decisão do Everton), dois botões no
+# mesmo frame via "actions", igual ao dash.
+func _throw() -> Dictionary:
+	_throw_cooldown = 45
+	return {"direction": Vector2.ZERO, "action": "",
+		"actions": ["kick_light", "punch_heavy"]}
+
+# Pressao e identidade do Balanced; o Zoner de perto se defende e
+# recua pra carregar, nao vira pressionador de combo/throw.
+func _effective_pressure() -> float:
+	return pressure_chance * (0.35 if character_id == "zoner" else 1.0)
+
+func _effective_throw() -> float:
+	return throw_chance * (0.4 if character_id == "zoner" else 1.0)
+
+# Atraso de reação da pressão por nível (frames): Difícil converte
+# quase na hora, Fácil percebe tarde e muitas vezes perde a janela.
+func _pressure_react_frames() -> int:
+	return [16, 7, 2][level]
+
+# 214+LK (Tatsumaki): avanca girando, bom follow-up quando o knockback
+# do leve empurra o oponente pra fora do alcance do forte.
+func _queue_tatsumaki(facing: float) -> void:
+	_motion_queue = [
+		[Vector2(0, 1), ""], [Vector2(0, 1), ""],
+		[Vector2(-facing, 1), ""], [Vector2(-facing, 1), ""],
+		[Vector2(-facing, 0), "kick_light"],
+	]
+
+# Follow-up de combo quando o golpe atual conectou (hit-confirm):
+# leve -> forte (tier sobe, cancel legal); forte -> especial em
+# motion (Balanced: 236+LP; Zoner nao tem especial instantaneo de
+# perto, entao o combo dele termina no forte e volta pra pressao).
+func _combo_followup(facing: float, context: Dictionary) -> Dictionary:
+	var tier := int(context.get("self_tier", 1))
+	if tier <= 1:
+		if character_id != "zoner" and _rng.randf() < 0.5:
+			_queue_tatsumaki(facing)
+			return {"direction": Vector2(0, 1), "action": ""}
+		var heavy := "punch_heavy" if _rng.randf() < 0.6 else "kick_heavy"
+		return {"direction": Vector2(facing, 0), "action": heavy}
+	if tier == 2 and character_id != "zoner":
+		# Tatsumaki, nao hadouken: o frente segurado do avanco faz o
+		# 236 virar 623 (shoryuken tem prioridade e a janela e 600ms),
+		# e o shoryuken no vazio e punido por muito tempo.
+		_queue_tatsumaki(facing)
+		return {"direction": Vector2(0, 1), "action": ""}
+	return {}
+
+# Punish de recovery ao alcance: de perto, forte direto; de media
+# distancia, dash pra entrar e golpe leve ja enfileirado atras dele.
+func _punish(distance: float, facing: float) -> Dictionary:
+	if distance <= pressure_range:
+		var heavy := "punch_heavy" if _rng.randf() < 0.6 else "kick_heavy"
+		return {"direction": Vector2(facing, 0), "action": heavy}
+	if distance <= poke_range:
+		return {"direction": Vector2(facing, 1), "action": "kick_light"}
+	_motion_queue.clear()
+	for i in 12:
+		_motion_queue.append([Vector2(facing, 0), ""])
+	_motion_queue.append([Vector2(facing, 0), "punch_light"])
+	return _dash_forward(facing)
+
 # Decisão pura/testável. Retorna {"direction": Vector2, "action": String}
 # (e "actions": Array quando são dois botões no mesmo frame, dash).
 # facing = sinal pra onde o lutador da IA olha (1 direita, -1 esquerda).
 # projectile_distance = distância do projétil vindo (INF = nenhum).
 func decide(distance: float, facing: float, target_attacking: bool,
 		projectile_distance: float = INF,
-		self_neutral: bool = true) -> Dictionary:
+		self_neutral: bool = true,
+		context: Dictionary = {}) -> Dictionary:
 	if projectile_distance <= projectile_react_range and _rng.randf() < block_chance:
 		if _rng.randf() < jump_over_chance \
 				and projectile_distance >= jump_min_range \
 				and projectile_distance <= jump_trigger_range:
 			return {"direction": Vector2(facing, -1), "action": ""}
 		return {"direction": Vector2(-facing, 0), "action": ""}
+	# Combo confirmado: o golpe atual conectou, continua a rota em vez
+	# de esperar a proxima decisao e deixar o oponente sair do hitstun.
+	# target_hurt obrigatorio: projetil bloqueado tambem marca
+	# hit-confirm no CancelComponent, e confirmar combo no block
+	# (ou depender da ordem dos callbacks fisicos) e errado.
+	if bool(context.get("self_hit_confirmed", false)) \
+			and bool(context.get("self_attacking", false)) \
+			and bool(context.get("target_hurt", false)) \
+			and distance <= close_range * 1.3 \
+			and _rng.randf() < _effective_pressure():
+		var follow := _combo_followup(facing, context)
+		if not follow.is_empty():
+			return follow
+	# Punish: oponente em recovery (blast/flash) ao alcance e a IA
+	# livre — responde com golpe em vez de so bloquear/esperar.
+	if bool(context.get("target_recovery", false)) and self_neutral \
+			and distance <= punish_range \
+			and _rng.randf() < _effective_pressure():
+		return _punish(distance, facing)
 	if target_attacking and distance <= close_range * 1.4 and _rng.randf() < block_chance:
 		return {"direction": Vector2(-facing, 0), "action": ""}
 	if distance > far_range:
-		# Quem não é zoner fecha distância primeiro: trocar projétil de
-		# longe com um zoner é perder devagar (blast é mais rápido).
+		# Quem nao e zoner fecha distancia primeiro: trocar projetil de
+		# longe com um zoner e perder devagar (blast e mais rapido).
 		if _wants_advance_dash(self_neutral):
 			return _dash_forward(facing)
+		# Hadouken so de longe de verdade: a media/queima-roupa ele e
+		# punivel e desperdica a aproximacao conquistada.
 		if _rng.randf() < special_chance:
 			if character_id == "zoner":
 				_queue_zoner_blast(facing)
 				return {"direction": Vector2(-facing, 0), "action": ""}
 			_queue_hadouken(facing)
-			return {"direction": Vector2(0, 1), "action": ""}
+			return {"direction": Vector2(-facing, 1), "action": ""}
 		return {"direction": Vector2(facing, 0), "action": ""}
-	if distance > close_range:
-		# Média distância sem projétil vindo (ex.: zoner em recovery/
-		# charge): dash pra entrar no alcance de pressão em vez de
-		# caminhar devagar até o próximo blast.
+	if distance > poke_range:
+		# Media distancia sem projetil vindo (ex.: zoner em recovery/
+		# charge): dash pra entrar no alcance de pressao em vez de
+		# caminhar devagar ate o proximo blast. Oponente caido ou no
+		# canto: continua avancando pra manter a pressao (oki/canto),
+		# sem recuar nem resetar pra longe.
 		if _wants_advance_dash(self_neutral):
 			return _dash_forward(facing)
 		return {"direction": Vector2(facing, 0), "action": ""}
+	if distance > pressure_range:
+		# Fora do alcance dos normais em pe (~140px) mas dentro do
+		# poke baixo (~180px): chute baixo agachado (low, fura block
+		# em pe) ou segue entrando — nunca golpe em pe no vazio.
+		if self_neutral and _rng.randf() < aggression:
+			return {"direction": Vector2(facing, 1), "action": "kick_light"}
+		return {"direction": Vector2(facing, 0), "action": ""}
+	# Alcance de pressao de verdade.
+	if bool(context.get("target_knockdown", false)):
+		# Oki: fica colado e acorda o oponente com meaty/throw.
+		if String(context.get("target_state", "")) == "WakeupState" \
+				and _rng.randf() < _effective_pressure():
+			return {"direction": Vector2(facing, 0), "action": "punch_light"}
+		return {"direction": Vector2(facing, 0), "action": ""}
 	if _rng.randf() >= aggression:
+		# Fácil recua as vezes; mas com oponente no canto nao entrega
+		# a posicao conquistada.
+		if bool(context.get("target_cornered", false)):
+			return {"direction": Vector2(facing, 0), "action": ""}
 		return {"direction": Vector2(-facing, 0), "action": ""}
-	var action := "punch_light" if _rng.randf() < 0.6 else "kick_light"
-	return {"direction": Vector2.ZERO, "action": action}
+	# Contra quem bloqueia muito (ou esta em blockstun agora), throw
+	# fura a guarda: LK+HP a queima-roupa, com cooldown pra nao virar
+	# spam de grab.
+	var target_blocking := bool(context.get("target_blocking", false)) \
+		or bool(context.get("target_holding_back", false)) \
+		or bool(context.get("target_cornered", false)) \
+		or _target_block_frames >= 20
+	if self_neutral and distance <= throw_range and _throw_cooldown <= 0 \
+			and target_blocking and _rng.randf() < _effective_throw():
+		return _throw()
+	if character_id == "zoner":
+		# Zoner de perto: poke leve pra criar espaco ou recua segurando
+		# tras (que tambem carrega o blast). Sem mix de pressao.
+		if _rng.randf() < 0.5:
+			return {"direction": Vector2(facing, 0), "action": "punch_light"}
+		return {"direction": Vector2(-facing, 0), "action": ""}
+	# Mix de pressao: leve pra abrir (e confirmar combo), baixo pra
+	# furar block em pe, forte pra dano/chip de guard.
+	var roll := _rng.randf()
+	if roll < 0.45:
+		return {"direction": Vector2(facing, 0),
+			"action": "punch_light" if _rng.randf() < 0.6 else "kick_light"}
+	if roll < 0.7:
+		return {"direction": Vector2(facing, 1), "action": "kick_light"}
+	return {"direction": Vector2(facing, 0),
+		"action": "punch_heavy" if _rng.randf() < 0.6 else "kick_heavy"}
 
 # Zoner da IA: segura Tras o bastante pra carga (600ms) e solta Frente+soco.
 func _queue_zoner_blast(facing: float) -> void:
@@ -187,29 +414,54 @@ func _queue_zoner_blast(facing: float) -> void:
 	_motion_queue.append([Vector2(facing, 0), "punch_light"])
 
 func _queue_hadouken(facing: float) -> void:
-	_motion_queue = [
+	# Espera em down-back ate o "frente" do avanco sair da janela de
+	# 600ms do shoryuken; senao F + D,DF,F vira 623 e sai shoryuken
+	# no lugar do hadouken (a IA passava a luta inteira nisso).
+	_motion_queue.clear()
+	for i in 38:
+		_motion_queue.append([Vector2(-facing, 1), ""])
+	_motion_queue.append_array([
 		[Vector2(0, 1), ""], [Vector2(0, 1), ""],
 		[Vector2(facing, 1), ""], [Vector2(facing, 1), ""],
 		[Vector2(facing, 0), "punch_light"],
-	]
+	])
 
 # Chamado 1x por frame de física pelo MatchManager.
 # projectile_distance = distância do projétil do oponente vindo em
 # direção à IA (INF = nenhum), ver incoming_projectile_distance().
 func tick(distance: float, facing: float, target_attacking: bool,
 		projectile_distance: float = INF,
-		self_neutral: bool = true) -> Dictionary:
+		self_neutral: bool = true,
+		context: Dictionary = {}) -> Dictionary:
 	_dash_cooldown = maxi(0, _dash_cooldown - 1)
+	_throw_cooldown = maxi(0, _throw_cooldown - 1)
+	if bool(context.get("target_blocking", false)):
+		_target_block_frames += 1
+	else:
+		_target_block_frames = maxi(0, _target_block_frames - 2)
 	var threat := projectile_distance <= projectile_react_range
+	# Blast novo atras do anterior: a distancia salta pra cima sem a
+	# ameaca sumir; sem resetar, a reacao era sorteada uma vez so pra
+	# uma sequencia inteira de projeteis.
+	if threat and _proj_threat_seen \
+			and projectile_distance > _last_proj_distance + 180.0:
+		_proj_threat_seen = false
+	_last_proj_distance = projectile_distance
 	if threat and not _proj_threat_seen:
 		_proj_threat_seen = true
 		_proj_will_block = _rng.randf() < block_chance
 		# Da reação, uma fração pula por cima; o resto bloqueia.
-		_proj_mode = "jump" if _proj_will_block \
-			and _rng.randf() < jump_over_chance else "block"
+		_proj_mode = "block"
+		if _proj_will_block and character_id != "zoner" \
+				and _rng.randf() < dodge_chance:
+			_proj_mode = "dodge"
+		elif _proj_will_block and _rng.randf() < jump_over_chance:
+			_proj_mode = "jump"
 		_proj_react_timer = decision_interval_frames
 		_proj_blocking = false
 		_proj_jumped = false
+		_proj_dodged = false
+		_proj_air_attacked = false
 		_proj_jump_timer = 0
 	if threat and _proj_will_block:
 		if _proj_react_timer > 0:
@@ -217,6 +469,28 @@ func tick(distance: float, facing: float, target_attacking: bool,
 			_proj_react_timer -= 1
 			return {"direction": _held_dir, "action": ""}
 		_motion_queue.clear()
+		if _proj_mode == "dodge" and not _proj_dodged:
+			if projectile_distance > 520.0:
+				_proj_blocking = true
+				_held_dir = Vector2(-facing, 0)
+				return {"direction": _held_dir, "action": ""}
+			if projectile_distance >= 90.0 and not self_neutral:
+				# Dashando/atacando agora: espera o neutro em vez de
+				# desistir do dodge (segura tras enquanto isso).
+				_proj_blocking = true
+				_held_dir = Vector2(-facing, 0)
+				return {"direction": _held_dir, "action": ""}
+			if projectile_distance >= 90.0 and self_neutral:
+				_proj_dodged = true
+				_proj_blocking = false
+				_advance_hold_frames = 55
+				_held_dir = Vector2(facing, 0)
+				return {"direction": _held_dir, "action": "",
+					"actions": ["punch_light", "kick_heavy"]}
+			_proj_mode = "block"
+		if _proj_dodged:
+			_held_dir = Vector2(facing, 0)
+			return {"direction": _held_dir, "action": ""}
 		if _proj_mode == "jump" and not _proj_jumped:
 			if projectile_distance > jump_trigger_range:
 				# Cedo pra pular (pousaria em cima): espera segurando
@@ -233,6 +507,13 @@ func tick(distance: float, facing: float, target_attacking: bool,
 			# A queima-roupa não pula: cai pro block.
 			_proj_mode = "block"
 		if _proj_jumped:
+			# Jump-in: perto do oponente no ar, ataca em vez de cair
+			# passivo na frente dele.
+			if not _proj_air_attacked and distance <= 300.0 \
+					and bool(context.get("self_airborne", false)):
+				_proj_air_attacked = true
+				_held_dir = Vector2(facing, 0)
+				return {"direction": _held_dir, "action": "kick_heavy"}
 			# No ar por cima do projétil: segura frente-cima um pouco
 			# e depois só frente, pra cair perto do oponente.
 			_proj_jump_timer = maxi(0, _proj_jump_timer - 1)
@@ -245,11 +526,63 @@ func tick(distance: float, facing: float, target_attacking: bool,
 	if not threat and _proj_threat_seen:
 		_proj_threat_seen = false
 		_proj_will_block = false
-		if _proj_blocking or _proj_jumped:
+		if _proj_blocking or _proj_jumped or _proj_dodged:
 			_proj_blocking = false
 			_proj_jumped = false
+			_proj_dodged = false
 			_proj_mode = ""
 			_cooldown = 0 # decide de novo já no próximo frame (avança)
+	# Avanco sustentado: dash emenda no Run segurando frente ate o
+	# alcance de pressao (projetil perto interrompe via block acima).
+	if _advance_hold_frames > 0:
+		_advance_hold_frames -= 1
+		if distance > pressure_range and projectile_distance > 500.0 \
+				and not bool(context.get("self_attacking", false)):
+			_held_dir = Vector2(facing, 0)
+			return {"direction": _held_dir, "action": ""}
+	# Janelas de pressao sao curtas (hitstun/recovery): checa todo
+	# frame, com atraso de reacao por nivel, em vez de esperar o
+	# intervalo de decisao. Rola uma vez por episodio.
+	var combo_window := bool(context.get("self_hit_confirmed", false)) \
+		and bool(context.get("self_attacking", false)) \
+		and bool(context.get("target_hurt", false)) \
+		and distance <= close_range * 1.3
+	if combo_window and not _combo_episode_done:
+		if _combo_react_timer < 0:
+			_combo_react_timer = _pressure_react_frames()
+			if _rng.randf() >= _effective_pressure():
+				_combo_episode_done = true
+		if not _combo_episode_done:
+			if _combo_react_timer > 0:
+				_combo_react_timer -= 1
+			else:
+				_combo_episode_done = true
+				var follow := _combo_followup(facing, context)
+				if not follow.is_empty():
+					_held_dir = follow["direction"]
+					return follow
+	if not combo_window:
+		_combo_episode_done = false
+		_combo_react_timer = -1
+	var punish_window := bool(context.get("target_recovery", false)) \
+		and self_neutral and distance <= punish_range \
+		and projectile_distance > jump_min_range
+	if punish_window and not _punish_episode_done:
+		if _punish_react_timer < 0:
+			_punish_react_timer = _pressure_react_frames()
+			if _rng.randf() >= _effective_pressure():
+				_punish_episode_done = true
+		if not _punish_episode_done:
+			if _punish_react_timer > 0:
+				_punish_react_timer -= 1
+			else:
+				_punish_episode_done = true
+				var punish := _punish(distance, facing)
+				_held_dir = punish["direction"]
+				return punish
+	if not punish_window:
+		_punish_episode_done = false
+		_punish_react_timer = -1
 	if not _motion_queue.is_empty():
 		var step: Array = _motion_queue.pop_front()
 		_held_dir = step[0]
@@ -257,7 +590,7 @@ func tick(distance: float, facing: float, target_attacking: bool,
 	_cooldown -= 1
 	if _cooldown <= 0:
 		_cooldown = decision_interval_frames
-		var d := decide(distance, facing, target_attacking, INF, self_neutral)
+		var d := decide(distance, facing, target_attacking, INF, self_neutral, context)
 		_held_dir = d["direction"]
 		return d
 	return {"direction": _held_dir, "action": ""}
