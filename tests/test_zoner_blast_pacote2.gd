@@ -73,13 +73,13 @@ func _init() -> void:
 	var pesado = load("res://data/moves/zoner_blast_heavy.tres")
 	check(leve != null and leve.proj_damage == 65,
 		"blast leve dano 65 (pacote 2, abaixo do limite de chip)")
-	check(leve != null and absf(leve.recovery_time - 0.22) < 0.001,
-		"blast leve recovery 0.22s (pacote 2)")
-	check(leve != null and leve.proj_speed == 520.0,
-		"blast leve velocidade intacta (520)")
+	check(leve != null and absf(leve.recovery_time - 0.26) < 0.001,
+		"blast leve recovery 0.26s (pacote 2 levou a 0.22, pacote 1 a 0.26)")
+	check(leve != null and leve.proj_speed == 480.0,
+		"blast leve velocidade 480 (pacote 1)")
 	check(pesado != null and pesado.proj_damage == 100
-		and absf(pesado.recovery_time - 0.28) < 0.001,
-		"blast pesado intacto (dano 100, recovery 0.28s)")
+		and absf(pesado.recovery_time - 0.36) < 0.001,
+		"blast pesado dano 100 intacto, recovery 0.36s (pacote 1)")
 
 	# --- Cena: P1 balanced bloqueando, P2 zoner dispara ---
 	SimClock.enable_virtual(0)
