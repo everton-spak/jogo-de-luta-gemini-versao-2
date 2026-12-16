@@ -16,6 +16,11 @@ extends Resource
 @export_range(0.0, 1.0) var rushdown_mix: float = 0.33
 
 @export_group("Identidade")
+# Vida maxima do personagem, aplicada no HealthComponent em
+# Fighter.apply_character. Zoner usa 900 (pacote 4 de balanceamento,
+# 2026-12-16: paga pelo controle de espaco com menos vida); os demais
+# ficam no padrao 1000.
+@export var max_health: int = 1000
 # 1.0 = sem counter-hit especial. Zoner usa 1.25 (blueprint era 1.5;
 # pacote 3 de balanceamento, 2026-12-16).
 @export var counter_hit_multiplier: float = 1.0

@@ -176,13 +176,17 @@ func _resolve_pushbox_separation() -> void:
 # ==========================================
 # Troca identidade sem trocar de cena: cor do sprite, move_data dos
 # estados listados em move_data_overrides (restaurando os originais ao
-# voltar pro personagem sem overrides) e o id que gateia os moves
-# exclusivos no InputBuffer. Nao mexe em vida/velocidade/numeros base.
+# voltar pro personagem sem overrides), o id que gateia os moves
+# exclusivos no InputBuffer e a vida maxima do personagem (pacote 4:
+# Zoner 900, Balanced 1000). Nao mexe em velocidade/numeros base.
 func apply_character(data: CharacterData) -> void:
 	if data == null:
 		return
 	character_data = data
 	character_id = data.character_id
+	var health := get_component("HealthComponent") as HealthComponent
+	if health:
+		health.set_max_health(data.max_health)
 	var sprite := get_node_or_null("AnimatedSprite2D") as CanvasItem
 	if sprite:
 		if not _base_sprite_captured:
