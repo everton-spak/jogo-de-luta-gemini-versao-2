@@ -94,11 +94,11 @@ func run_match(p1_index: int, p2_index: int, seed_value: int,
 	var ai1 := AIInputComponent.new()
 	ai1.apply_level(level)
 	ai1.set_seed(seed_value)
-	ai1.character_id = p1.character_id
+	ai1.apply_personality(p1.character_data)
 	var ai2 := AIInputComponent.new()
 	ai2.apply_level(level)
 	ai2.set_seed(seed_value + 7919)
-	ai2.character_id = p2.character_id
+	ai2.apply_personality(p2.character_data)
 	if mm.phase == mm.Phase.SELECT:
 		mm.confirm_selection()
 	else:

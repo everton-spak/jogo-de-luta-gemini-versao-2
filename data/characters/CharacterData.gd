@@ -30,6 +30,23 @@ extends Resource
 # quando este personagem e aplicado (Fighter.apply_character).
 @export var move_data_overrides: Dictionary = {}
 
+@export_group("Personalidade de CPU")
+# Estilo da IA quando controla este personagem (ideia do 3D Fighter,
+# aprovada em 2026-12-17). Personalidade = estilo; nivel de
+# dificuldade (F7) = competencia. Lutador novo do blueprint entra
+# so preenchendo estes dados, sem codigo novo na IA.
+# Distancia (px) que a CPU tenta manter: curta = pressionador,
+# longa = zoner que recua pra carregar.
+@export_range(80.0, 900.0) var ai_preferred_distance: float = 260.0
+# Quanto busca atacar/pressionar e avancar (0..1).
+@export_range(0.0, 1.0) var ai_aggression: float = 0.6
+# Tendencia a throw contra quem bloqueia (0..1).
+@export_range(0.0, 1.0) var ai_throw_tendency: float = 0.5
+# Tendencia a punir recovery do oponente (0..1).
+@export_range(0.0, 1.0) var ai_punish_tendency: float = 0.6
+# Tendencia a recuar/manter distancia quando o oponente encosta (0..1).
+@export_range(0.0, 1.0) var ai_retreat_tendency: float = 0.4
+
 # Quanto o triangulo pesa no dano: vantagem liquida maxima teorica e 1.0
 # (arquetipo puro contra o arquetipo que ele vence), entao o teto e +35%
 # (era 0.5/+50%; pacote 3 de balanceamento, 2026-12-16).

@@ -22,3 +22,8 @@ move_data_overrides = {
 "ShoryukenLight": "res://data/moves/zoner_flash_light.tres",
 "ShoryukenHeavy": "res://data/moves/zoner_flash_heavy.tres"
 }
+ai_preferred_distance = 560.0
+ai_aggression = 0.3
+ai_throw_tendency = 0.25
+ai_punish_tendency = 0.55
+ai_retreat_tendency = 0.85

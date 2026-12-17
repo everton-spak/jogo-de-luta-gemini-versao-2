@@ -16,6 +16,10 @@ func check(cond: bool, nome: String) -> void:
 func nova_ai(level: int) -> AIInputComponent:
 	var ai = AIInputComponent.new()
 	ai.apply_level(level)
+	ai.apply_personality(load("res://data/characters/balanced.tres"))
+	ai.ai_aggression = 1.0 # isola pressao/punish/throw da personalidade
+	ai.ai_throw_tendency = 1.0
+	ai.ai_punish_tendency = 1.0
 	ai.set_seed(12345)
 	return ai
 
@@ -177,7 +181,7 @@ func _init() -> void:
 
 	# --- Zoner de perto nao vira pressionador: poke ou recua ---
 	var ai_zoner = nova_ai(2)
-	ai_zoner.character_id = "zoner"
+	ai_zoner.apply_personality(load("res://data/characters/zoner.tres"))
 	var zoner_ok := true
 	for i in 30:
 		var dz = ai_zoner.decide(120.0, -1.0, false, INF, true)

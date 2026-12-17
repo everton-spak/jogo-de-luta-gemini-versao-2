@@ -68,6 +68,27 @@ extends Component
 @export var aggression: float = 1.0
 var character_id: String = "balanced"
 var level: int = 1 # 0 Facil, 1 Normal, 2 Dificil
+# Personalidade de CPU do personagem controlado (CharacterData/.tres,
+# ideia do 3D Fighter aprovada em 2026-12-17): estilo, nao
+# competencia. apply_personality copia dos dados; os defaults sao
+# neutros pra IA sem personagem aplicado. O nivel (apply_level)
+# continua mandando em reacao e chances base: Facil segue fraco
+# mesmo com personalidade agressiva.
+var ai_preferred_distance: float = 260.0
+var ai_aggression: float = 0.6
+var ai_throw_tendency: float = 0.5
+var ai_punish_tendency: float = 0.6
+var ai_retreat_tendency: float = 0.4
+
+func apply_personality(data: CharacterData) -> void:
+	if data == null:
+		return
+	character_id = data.character_id
+	ai_preferred_distance = data.ai_preferred_distance
+	ai_aggression = clampf(data.ai_aggression, 0.0, 1.0)
+	ai_throw_tendency = clampf(data.ai_throw_tendency, 0.0, 1.0)
+	ai_punish_tendency = clampf(data.ai_punish_tendency, 0.0, 1.0)
+	ai_retreat_tendency = clampf(data.ai_retreat_tendency, 0.0, 1.0)
 
 const LEVELS := [
 	{"nome": "FACIL", "interval": 42, "block": 0.3, "jump": 0.1, "advance": 0.25, "special": 0.15, "aggression": 0.45, "pressure": 0.2, "throw": 0.1, "dodge": 0.05},
@@ -157,17 +178,22 @@ static func incoming_projectile_distance(fighter: Node2D) -> float:
 # quem injeta (MatchManager/harness) usa "actions" no override.
 func _dash_forward(facing: float) -> Dictionary:
 	_dash_cooldown = 28
-	if character_id != "zoner":
+	if ai_preferred_distance < far_range:
 		_advance_hold_frames = 55
 	return {"direction": Vector2(facing, 0), "action": "",
 		"actions": ["punch_light", "kick_light"]}
 
-func _wants_advance_dash(self_neutral: bool = true) -> bool:
-	# Zoner mantém distância; os outros fecham entre projéteis.
+func _wants_advance_dash(self_neutral: bool = true,
+		distance: float = INF) -> bool:
+	# Quem prefere distancia longa mantem espaco; os outros fecham
+	# entre projeteis, mais quanto maior a agressividade da
+	# personalidade. Ja dentro da distancia preferida, nao dasha.
 	# Só em neutro no chão: apertar LP+LK em blockstun/hitstun/ataque
 	# consome os botões e o gate de cancel barra o dash (perdido).
-	return self_neutral and character_id != "zoner" \
-		and _dash_cooldown <= 0 and _rng.randf() < advance_chance
+	return self_neutral and ai_preferred_distance < far_range \
+		and distance > ai_preferred_distance \
+		and _dash_cooldown <= 0 \
+		and _rng.randf() < advance_chance * (0.4 + 0.6 * ai_aggression)
 
 # Lutador da IA livre pra agir no chão (idle/walk/run), sem estar
 # atacando, em hitstun/blockstun, dashando ou caído.
@@ -245,13 +271,18 @@ func _throw() -> Dictionary:
 	return {"direction": Vector2.ZERO, "action": "",
 		"actions": ["kick_light", "punch_heavy"]}
 
-# Pressao e identidade do Balanced; o Zoner de perto se defende e
-# recua pra carregar, nao vira pressionador de combo/throw.
+# Tendencias da personalidade modulam as chances base do nivel:
+# pressionador confirma combo e throw mais; defensivo, menos. O
+# nivel continua sendo o teto de competencia (Facil nao vira
+# Difícil so por ser agressivo).
 func _effective_pressure() -> float:
-	return pressure_chance * (0.35 if character_id == "zoner" else 1.0)
+	return pressure_chance * clampf(0.35 + 0.65 * ai_aggression, 0.0, 1.0)
+
+func _effective_punish() -> float:
+	return pressure_chance * clampf(0.3 + 0.7 * ai_punish_tendency, 0.0, 1.0)
 
 func _effective_throw() -> float:
-	return throw_chance * (0.4 if character_id == "zoner" else 1.0)
+	return throw_chance * clampf(0.3 + 0.7 * ai_throw_tendency, 0.0, 1.0)
 
 # Atraso de reação da pressão por nível (frames): Difícil converte
 # quase na hora, Fácil percebe tarde e muitas vezes perde a janela.
@@ -332,18 +363,19 @@ func decide(distance: float, facing: float, target_attacking: bool,
 	# livre — responde com golpe em vez de so bloquear/esperar.
 	if bool(context.get("target_recovery", false)) and self_neutral \
 			and distance <= punish_range \
-			and _rng.randf() < _effective_pressure():
+			and _rng.randf() < _effective_punish():
 		return _punish(distance, facing)
 	if target_attacking and distance <= close_range * 1.4 and _rng.randf() < block_chance:
 		return {"direction": Vector2(-facing, 0), "action": ""}
 	if distance > far_range:
-		# Quem nao e zoner fecha distancia primeiro: trocar projetil de
-		# longe com um zoner e perder devagar (blast e mais rapido).
-		if _wants_advance_dash(self_neutral):
+		# Quem nao mantem distancia fecha primeiro: trocar projetil
+		# de longe com um zoner e perder devagar (blast e mais rapido).
+		if _wants_advance_dash(self_neutral, distance):
 			return _dash_forward(facing)
 		# Hadouken so de longe de verdade: a media/queima-roupa ele e
-		# punivel e desperdica a aproximacao conquistada.
-		if _rng.randf() < special_chance:
+		# punivel e desperdica a aproximacao conquistada. Quem prefere
+		# distancia longa solta especial mais; pressionador, menos.
+		if _rng.randf() < special_chance * (0.7 + 0.6 * ai_retreat_tendency):
 			if character_id == "zoner":
 				_queue_zoner_blast(facing)
 				return {"direction": Vector2(-facing, 0), "action": ""}
@@ -356,8 +388,17 @@ func decide(distance: float, facing: float, target_attacking: bool,
 		# caminhar devagar ate o proximo blast. Oponente caido ou no
 		# canto: continua avancando pra manter a pressao (oki/canto),
 		# sem recuar nem resetar pra longe.
-		if _wants_advance_dash(self_neutral):
+		if _wants_advance_dash(self_neutral, distance):
 			return _dash_forward(facing)
+		# Perto demais pra personalidade (ex.: Zoner a 300px querendo
+		# 560): recua segurando tras, que tambem carrega o blast.
+		# Nao recua com oponente caido/no canto nem encurralado.
+		if distance < ai_preferred_distance * 0.7 \
+				and not bool(context.get("target_knockdown", false)) \
+				and not bool(context.get("target_cornered", false)) \
+				and not bool(context.get("self_cornered", false)) \
+				and _rng.randf() < ai_retreat_tendency:
+			return {"direction": Vector2(-facing, 0), "action": ""}
 		return {"direction": Vector2(facing, 0), "action": ""}
 	if distance > pressure_range:
 		# Fora do alcance dos normais em pe (~140px) mas dentro do
@@ -389,12 +430,13 @@ func decide(distance: float, facing: float, target_attacking: bool,
 	if self_neutral and distance <= throw_range and _throw_cooldown <= 0 \
 			and target_blocking and _rng.randf() < _effective_throw():
 		return _throw()
-	if character_id == "zoner":
-		# Zoner de perto: poke leve pra criar espaco ou recua segurando
-		# tras (que tambem carrega o blast). Sem mix de pressao.
-		if _rng.randf() < 0.5:
-			return {"direction": Vector2(facing, 0), "action": "punch_light"}
-		return {"direction": Vector2(-facing, 0), "action": ""}
+	if ai_retreat_tendency >= 0.6:
+		# Personalidade defensiva de perto (Zoner): poke leve pra
+		# criar espaco ou recua segurando tras (que tambem carrega o
+		# blast), na proporcao da tendencia a recuo. Sem mix de pressao.
+		if _rng.randf() < ai_retreat_tendency:
+			return {"direction": Vector2(-facing, 0), "action": ""}
+		return {"direction": Vector2(facing, 0), "action": "punch_light"}
 	# Mix de pressao: leve pra abrir (e confirmar combo), baixo pra
 	# furar block em pe, forte pra dano/chip de guard.
 	var roll := _rng.randf()
@@ -452,8 +494,8 @@ func tick(distance: float, facing: float, target_attacking: bool,
 		_proj_will_block = _rng.randf() < block_chance
 		# Da reação, uma fração pula por cima; o resto bloqueia.
 		_proj_mode = "block"
-		if _proj_will_block and character_id != "zoner" \
-				and _rng.randf() < dodge_chance:
+		if _proj_will_block and ai_preferred_distance < far_range \
+				and _rng.randf() < dodge_chance * (0.4 + 0.6 * ai_aggression):
 			_proj_mode = "dodge"
 		elif _proj_will_block and _rng.randf() < jump_over_chance:
 			_proj_mode = "jump"
@@ -570,7 +612,7 @@ func tick(distance: float, facing: float, target_attacking: bool,
 	if punish_window and not _punish_episode_done:
 		if _punish_react_timer < 0:
 			_punish_react_timer = _pressure_react_frames()
-			if _rng.randf() >= _effective_pressure():
+			if _rng.randf() >= _effective_punish():
 				_punish_episode_done = true
 		if not _punish_episode_done:
 			if _punish_react_timer > 0:

@@ -16,6 +16,8 @@ func check(cond: bool, nome: String) -> void:
 func nova_ai(level: int) -> AIInputComponent:
 	var ai = AIInputComponent.new()
 	ai.apply_level(level)
+	ai.apply_personality(load("res://data/characters/balanced.tres"))
+	ai.ai_aggression = 1.0 # isola avanco/pulo da personalidade
 	ai.special_chance = 0.0 # isola avanço/pulo do especial
 	ai.dodge_chance = 0.0 # dodge tem teste proprio (test_ai_pressure)
 	return ai
@@ -68,7 +70,7 @@ func _init() -> void:
 
 	# --- Zoner da IA não avança de dash (mantém distância) ---
 	var ai_zoner = nova_ai(2)
-	ai_zoner.character_id = "zoner"
+	ai_zoner.apply_personality(load("res://data/characters/zoner.tres"))
 	ai_zoner.advance_chance = 1.0
 	var d_zoner = ai_zoner.decide(900.0, -1.0, false)
 	check(not eh_dash(d_zoner), "Zoner da IA nao avanca de dash")

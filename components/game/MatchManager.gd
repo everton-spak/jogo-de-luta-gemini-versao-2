@@ -332,7 +332,7 @@ func _apply_selected_characters() -> void:
 	if fighter_p2:
 		fighter_p2.apply_character(_characters[p2_character_index()])
 	if _ai:
-		_ai.character_id = fighter_p2.character_id if fighter_p2 else "balanced"
+		_ai.apply_personality(fighter_p2.character_data if fighter_p2 else null)
 
 func _enter_select() -> void:
 	phase = Phase.SELECT
@@ -503,7 +503,7 @@ func _tick_ai() -> void:
 	if _ai == null:
 		_ai = AIInputComponent.new()
 		_ai.apply_level(ai_level)
-	_ai.character_id = fighter_p2.character_id
+	_ai.apply_personality(fighter_p2.character_data)
 	var dist := absf(fighter_p2.global_position.x - fighter_p1.global_position.x)
 	var facing := signf(fighter_p1.global_position.x - fighter_p2.global_position.x)
 	var attacking := false
