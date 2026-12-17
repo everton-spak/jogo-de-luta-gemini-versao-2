@@ -30,12 +30,82 @@ func _on_area_entered(area: Area2D) -> void:
 	# Nunca apanha do próprio golpe/projétil.
 	if hb.fighter == fighter:
 		return
-	var processed: bool = _process_strike(hb, area)
+	if not fighter:
+		return
+	var main_fsm = fighter.get_component("StateMachine")
+	if not main_fsm:
+		return
+	# Snapshot do defensor no frame da deteccao: e ele que decide
+	# bloqueio/counter/invencibilidade na resolucao, nao o estado ja
+	# mutado por outro golpe do mesmo lote (trade simultaneo).
+	var tags = main_fsm.get_tags()
+	if "Invincible" in tags or "KO" in tags:
+		return
+	var snap := _make_snapshot(hb, area, main_fsm, tags)
+	StrikeResolver.enqueue({
+		"kind": "strike",
+		"hurtbox": self,
+		"attacker": hb.fighter,
+		"defender": fighter,
+		"is_blocking": snap["is_blocking"],
+		"snapshot": snap,
+		"hitbox": hb,
+		"hit_area": area,
+	})
+
+# Fotografa tudo que a resolucao precisa: dados do golpe (a hitbox
+# pode ser reconfigurada depois) e estado do defensor neste frame.
+func _make_snapshot(hit_node: HitboxComponent, hit_area: Area2D, main_fsm, tags) -> Dictionary:
+	var input_buffer = fighter.get_component("InputBufferComponent")
+	var current_stance: String = _current_stance(main_fsm)
+	var dir_string: String = "N"
+	if input_buffer and input_buffer.interpreter \
+			and input_buffer.interpreter.has_method("get_direction_string"):
+		dir_string = input_buffer.interpreter.get_direction_string()
+	var is_blocking := false
+	var block_stance: String = current_stance
+	var can_block: bool = fighter.is_on_floor() and not ("Attacking" in tags) \
+		and not ("Hurt" in tags and not "Blocking" in tags)
+	if can_block:
+		if dir_string == "B" and hit_node.attack_level != "low":
+			is_blocking = true
+			block_stance = "ground"
+		elif dir_string == "DB" and hit_node.attack_level != "high":
+			is_blocking = true
+			block_stance = "crouch"
+	var src_x: float = hit_area.global_position.x if hit_area else fighter.global_position.x
+	var contact_point: Vector2 = fighter.global_position + Vector2(0, -80)
+	if hit_area and is_instance_valid(hit_area):
+		contact_point = hit_area.global_position
+	return {
+		"tags": tags.duplicate(),
+		"stance": current_stance,
+		"is_blocking": is_blocking,
+		"block_stance": block_stance,
+		"attacker": hit_node.fighter,
+		"damage": hit_node.damage,
+		"hitstun_duration": hit_node.hitstun_duration,
+		"hitstop_duration": hit_node.hitstop_duration,
+		"knockback_force": hit_node.knockback_force,
+		"attack_level": hit_node.attack_level,
+		"src_x": src_x,
+		"contact_point": contact_point,
+	}
+
+# Chamado pelo StrikeResolver no fim do frame da deteccao.
+func resolve_queued_strike(entry: Dictionary) -> void:
+	var processed: bool = _process_strike(entry.get("hitbox"), entry.get("hit_area"),
+		entry.get("snapshot", {}))
 	# Projéteis somem ao acertar quando o golpe conectou (não se o alvo estava invencível/KO).
+	# Normalmente o proprio projétil ja se consumiu no callback dele
+	# (com hit-confirm); aqui e so a rede de seguranca.
 	if processed:
-		var owner_node := area.get_parent()
-		if owner_node and not (owner_node is CharacterBody2D) and owner_node.has_method("_on_hit"):
-			owner_node._on_hit()
+		var hit_area = entry.get("hit_area")
+		if hit_area and is_instance_valid(hit_area):
+			var owner_node = hit_area.get_parent()
+			if owner_node and not (owner_node is CharacterBody2D) \
+					and owner_node.has_method("_on_hit"):
+				owner_node._on_hit()
 
 # Descobre qual HitboxComponent é dono da Area2D que entrou.
 # - Hitbox de lutador: a Area2D fica na raiz do Fighter; só vale se for a area_2d
@@ -68,47 +138,45 @@ func _current_stance(main_fsm) -> String:
 			return "crouch"
 	return "ground"
 
-func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null) -> bool:
+# Resolve um strike. Com snapshot (caminho normal, via StrikeResolver),
+# bloqueio/counter/stance vem do frame da deteccao; sem snapshot
+# (chamada direta de teste), fotografa na hora, comportamento antigo.
+func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null,
+		snap: Dictionary = {}) -> bool:
 	if not fighter: return false
 
 	var main_fsm = fighter.get_component("StateMachine")
-	var input_buffer = fighter.get_component("InputBufferComponent")
-	if not main_fsm or not input_buffer: return false
+	if not main_fsm: return false
 
-	var tags = main_fsm.get_tags()
-	var current_stance: String = _current_stance(main_fsm)
+	if snap.is_empty():
+		if hit_node == null:
+			return false
+		var live_tags = main_fsm.get_tags()
+		# PASSO 1: I-Frames ou já em KO — golpe absorvido sem efeito.
+		if "Invincible" in live_tags or "KO" in live_tags:
+			return false
+		snap = _make_snapshot(hit_node, hit_area, main_fsm, live_tags)
 
-	# PASSO 1: I-Frames ou já em KO — golpe absorvido sem efeito.
-	if "Invincible" in tags or "KO" in tags:
-		return false
-
-	# PASSO 2: Detecção de bloqueio (High/Low mixup) — só vale no chão e fora de ataque/hurt.
-	var dir_string: String = "N"
-	if input_buffer.interpreter and input_buffer.interpreter.has_method("get_direction_string"):
-		dir_string = input_buffer.interpreter.get_direction_string()
-	var is_blocking := false
-	var block_stance: String = current_stance
-
-	# Usa is_on_floor() em vez da tag "Grounded": agachado a tag é "Crouched",
-	# o que impedia a defesa baixa (DB) de funcionar.
-	var can_block: bool = fighter.is_on_floor() and not ("Attacking" in tags) \
-		and not ("Hurt" in tags and not "Blocking" in tags)
-	if can_block:
-		if dir_string == "B" and hit_node.attack_level != "low":
-			is_blocking = true
-			block_stance = "ground"
-		elif dir_string == "DB" and hit_node.attack_level != "high":
-			is_blocking = true
-			block_stance = "crouch"
+	# PASSO 2 (bloqueio High/Low) ja foi decidido no snapshot.
+	var tags: Array = snap["tags"]
+	var current_stance: String = snap["stance"]
+	var is_blocking: bool = snap["is_blocking"]
+	var block_stance: String = snap["block_stance"]
+	var atk_fighter = snap["attacker"]
+	var base_damage: int = snap["damage"]
+	var hitstun_dur: float = snap["hitstun_duration"]
+	var hitstop_dur: float = snap["hitstop_duration"]
+	var knockback: Vector2 = snap["knockback_force"]
+	var attack_level: String = snap["attack_level"]
 
 	# PASSO 3: Dano base + combo scaling. Se não estava em hitstun, é um combo novo.
-	var final_damage: int = hit_node.damage
+	var final_damage: int = base_damage
 	var combo_manager = fighter.get_component("ScalingComboComponent")
 	if combo_manager:
 		if not ("Hurt" in tags or "Juggling" in tags) and combo_manager.has_method("reset_combo"):
 			combo_manager.reset_combo()
 		if not is_blocking and combo_manager.has_method("process_hit"):
-			final_damage = int(combo_manager.process_hit(hit_node.damage))
+			final_damage = int(combo_manager.process_hit(base_damage))
 
 	# PASSO 3.5 (Fase F): triangulo de arquetipos + counter-hit.
 	# Espelho/sem CharacterData = 1.0 (numeros atuais intactos).
@@ -116,7 +184,7 @@ func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null) -> bool
 	# personagem atacante tiver counter_hit_multiplier > 1 (Zoner: 1.25).
 	last_damage_multiplier = 1.0
 	last_counter_hit = false
-	var atk_data = hit_node.fighter.get("character_data") if hit_node.fighter else null
+	var atk_data = atk_fighter.get("character_data") if atk_fighter else null
 	var def_data = fighter.get("character_data")
 	if atk_data and def_data:
 		last_damage_multiplier = atk_data.damage_multiplier_vs(def_data)
@@ -128,19 +196,17 @@ func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null) -> bool
 		final_damage = maxi(1, int(round(final_damage * last_damage_multiplier)))
 
 	# PASSO 4: Direção do hit (pra espelhar knockback corretamente).
-	var src_x: float = hit_area.global_position.x if hit_area else fighter.global_position.x
+	var src_x: float = snap["src_x"]
 	var hit_dir: float = sign(fighter.global_position.x - src_x)
 	if hit_dir == 0.0:
 		hit_dir = 1.0
 
-	var contact_point: Vector2 = fighter.global_position + Vector2(0, -80)
-	if hit_area and is_instance_valid(hit_area):
-		contact_point = hit_area.global_position
+	var contact_point: Vector2 = snap["contact_point"]
 
 	# Hitstop pra dar peso ao impacto.
 	var my_hitstop = fighter.get_component("HitstopComponent")
 	if my_hitstop:
-		my_hitstop.start_hitstop(hit_node.hitstop_duration)
+		my_hitstop.start_hitstop(hitstop_dur)
 
 	# PASSO 5: Decide tipo da reação e aplica dano.
 	var health = fighter.get_component("HealthComponent")
@@ -149,26 +215,26 @@ func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null) -> bool
 	if is_blocking:
 		target_type = "block"
 		# Ataques especiais (>=70 dmg base) dão chip damage; normais dão 0 no block.
-		final_damage = maxi(1, int(final_damage * 0.1)) if hit_node.damage >= 70 else 0
+		final_damage = maxi(1, int(final_damage * 0.1)) if base_damage >= 70 else 0
 
 		# GUARD METER: consome a barra. Se ZEROU → roteia pra GuardBrokenState.
 		var guard_system = fighter.get_component("GuardMeterComponent")
 		if guard_system and guard_system.has_method("consume_from_block"):
-			if guard_system.consume_from_block(hit_node.attack_level):
+			if guard_system.consume_from_block(attack_level):
 				target_type = "guard_broken"
 	else:
 		# STUN: adiciona à StunBar antes de decidir o tipo. Se encher, vai pra dizzy.
 		var stun_system = fighter.get_component("StunSystemComponent")
 		var would_dizzy: bool = false
 		if stun_system and stun_system.has_method("add_from_hit"):
-			would_dizzy = stun_system.add_from_hit(hit_node.attack_level)
+			would_dizzy = stun_system.add_from_hit(attack_level)
 
 		var future_hp: int = (health.current_health - final_damage) if health else 1
 		if future_hp <= 0:
 			target_type = "ko"          # KO vence tudo (morreu)
 		elif would_dizzy:
 			target_type = "dizzy"        # Stun bar encheu → dizzy
-		elif current_stance == "air" or hit_node.knockback_force.y < -100:
+		elif current_stance == "air" or knockback.y < -100:
 			target_type = "juggle"
 		else:
 			target_type = "hurt"
@@ -179,8 +245,8 @@ func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null) -> bool
 	# Ganho de Super Meter estilo KOF (atacante +8 hit / +4 block; defensor +4 hit / +2 block)
 	var atk_meter: float = 4.0 if is_blocking else 8.0
 	var def_meter: float = 2.0 if is_blocking else 4.0
-	if hit_node.fighter and is_instance_valid(hit_node.fighter):
-		var atk_bar = hit_node.fighter.get_component("MeterBar")
+	if atk_fighter and is_instance_valid(atk_fighter):
+		var atk_bar = atk_fighter.get_component("MeterBar")
 		if atk_bar and atk_bar.has_method("add"):
 			atk_bar.add(atk_meter)
 	var def_bar = fighter.get_component("MeterBar")
@@ -192,7 +258,7 @@ func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null) -> bool
 	if cam and cam.has_method("add_shake"):
 		if target_type == "ko":
 			cam.add_shake(22.0, 0.35)
-		elif not is_blocking and (target_type == "juggle" or hit_node.damage >= 80):
+		elif not is_blocking and (target_type == "juggle" or base_damage >= 80):
 			cam.add_shake(12.0, 0.16)
 		elif not is_blocking:
 			cam.add_shake(5.0, 0.08)
@@ -204,12 +270,12 @@ func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null) -> bool
 	var stance_for_query: String = block_stance if is_blocking else current_stance
 	var payload := {
 		"hit_data": {
-			"hitstun": hit_node.hitstun_duration,
-			"knockback_x": absf(hit_node.knockback_force.x) * hit_dir,
-			"knockback_y": hit_node.knockback_force.y,
-			"attacker": hit_node.fighter,
+			"hitstun": hitstun_dur,
+			"knockback_x": absf(knockback.x) * hit_dir,
+			"knockback_y": knockback.y,
+			"attacker": atk_fighter,
 			"damage": final_damage,
-			"attack_level": hit_node.attack_level,
+			"attack_level": attack_level,
 			"contact_point": contact_point,
 		},
 		"query": {
@@ -221,5 +287,5 @@ func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null) -> bool
 	}
 
 	main_fsm.enter(payload)
-	strike_received.emit(hit_node.fighter, is_blocking, hit_node.hitstun_duration, target_type)
+	strike_received.emit(atk_fighter, is_blocking, hitstun_dur, target_type)
 	return true

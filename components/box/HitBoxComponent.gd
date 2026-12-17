@@ -73,7 +73,15 @@ func _on_area_entered(area: Area2D) -> void:
 	var target_pos = area.global_position
 	var contact_point = (my_pos + target_pos) / 2.0
 	
-	# Congela o atacante (quando golpe corpo-a-corpo) e notifica CancelComponent
+	# Throw: hit-confirm/hitstop ficam pra resolucao do lote
+	# (StrikeResolver), porque strike simultaneo do defensor cancela
+	# o throw e throw cancelado nao pode confirmar. Ver ThrowHurtBox.
+	if is_throw:
+		return
+
+	# Congela o atacante (quando golpe corpo-a-corpo) e notifica CancelComponent.
+	# Strike confirma na deteccao: strike enfileirado sempre resolve
+	# (hit ou block), entao o confirm nao depende do lote.
 	var is_melee := (get_parent() is Component)
 	if fighter and is_melee:
 		var my_hitstop = fighter.get_component("HitstopComponent")
