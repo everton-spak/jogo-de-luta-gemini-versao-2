@@ -1454,7 +1454,7 @@ collision_mask = 1
 script = ExtResource("1_lw0jh")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=402613336]
-position = Vector2(-3.9, -22.75)
+position = Vector2(0, -22.75)
 shape = SubResource("RectangleShape2D_kkgei")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=104352017]
@@ -1517,11 +1517,11 @@ metadata/_custom_type_script = "uid://bq7x2ncpaz9km"
 [node name="PostureComponent" type="Node" parent="Component" unique_id=168000001]
 script = ExtResource("168_pstur")
 stand_size = Vector2(125, 305.5)
-stand_pos = Vector2(-3.9, -22.75)
+stand_pos = Vector2(0, -22.75)
 crouch_size = Vector2(125, 182)
-crouch_pos = Vector2(-3.9, 39)
+crouch_pos = Vector2(0, 39)
 air_size = Vector2(104, 260)
-air_pos = Vector2(-3.9, 0)
+air_pos = Vector2(0, 0)
 metadata/_custom_type_script = "uid://cp8m2r3n9xkb4"
 
 [node name="ProjectileSpawnerComponent" type="Node" parent="Component" unique_id=168000002]
@@ -2071,7 +2071,7 @@ collision_layer = 8
 collision_mask = 4
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HurtboxArea" unique_id=200001012]
-position = Vector2(-3.9, -22.75)
+position = Vector2(0, -22.75)
 shape = SubResource("RectangleShape2D_hurtbox")
 debug_color = Color(0.18, 0.85, 0.35, 0.35)
 
@@ -2080,7 +2080,7 @@ collision_layer = 8
 collision_mask = 4
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ThrowHurtboxArea" unique_id=200001014]
-position = Vector2(-3.9, -22.75)
+position = Vector2(0, -22.75)
 shape = SubResource("RectangleShape2D_throwhurt")
 debug_color = Color(0.95, 0.85, 0.2, 0.3)
 
