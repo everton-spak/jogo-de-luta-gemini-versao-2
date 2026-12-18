@@ -17,8 +17,9 @@ extends Resource
 
 @export_group("Identidade")
 # Vida maxima do personagem, aplicada no HealthComponent em
-# Fighter.apply_character. Zoner usa 900 (pacote 4 de balanceamento,
-# 2026-12-16: paga pelo controle de espaco com menos vida); os demais
+# Fighter.apply_character. Zoner usa 950 (pacote 4 de balanceamento,
+# 2026-12-16, ajuste fino 900 -> 950 em 2026-12-18: paga pelo controle
+# de espaco com menos vida); os demais
 # ficam no padrao 1000.
 @export var max_health: int = 1000
 # 1.0 = sem counter-hit especial. Zoner usa 1.25 (blueprint era 1.5;
