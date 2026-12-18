@@ -95,7 +95,7 @@ simples. Rode com
 
 ## Harness de balanceamento IA x IA + fuzz
 
-`test_balance_harness.gd` (14 checagens): relogio virtual
+`test_balance_harness.gd` (24 checagens): relogio virtual
 (`SimClock`, desligado = relogio real), seed fixa na IA, partida
 CPU x CPU deterministica (mesma seed = mesmo vencedor, frames e HP
 final), round-robin curto com relatorio de win rate e fuzz curto

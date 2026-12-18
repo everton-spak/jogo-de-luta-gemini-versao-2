@@ -50,6 +50,37 @@ func _init() -> void:
 	check(iguais, "IA com mesma seed decide igual")
 	check(divergiu, "IA com seed diferente diverge")
 
+
+	# --- Wilson 95% + fingerprint (STICKBLADE ARENA) ---
+	var w := BalanceSim.wilson_interval(44, 80)
+	check(absf(w.x - 0.441) < 0.002 and absf(w.y - 0.654) < 0.002,
+		"Wilson 44/80 ~= [44,1%%, 65,4%%] (%s)" % str(w))
+	var w0 := BalanceSim.wilson_interval(0, 20)
+	check(w0.x == 0.0 and w0.y > 0.1 and w0.y < 0.2,
+		"Wilson 0/20 comeca em 0 e nao colapsa (%s)" % str(w0))
+	var wn := BalanceSim.wilson_interval(20, 20)
+	check(wn.y == 1.0 and wn.x > 0.8 and wn.x < 0.9,
+		"Wilson 20/20 termina em 1 e nao colapsa (%s)" % str(wn))
+	check(BalanceSim.wilson_interval(0, 0) == Vector2(0.0, 1.0),
+		"Wilson n=0 devolve intervalo inteiro")
+	var w_pequeno := BalanceSim.wilson_interval(3, 4)
+	check(w_pequeno.y - w_pequeno.x > 0.5,
+		"Wilson amostra pequena tem intervalo largo (%s)" % str(w_pequeno))
+	check(BalanceSim.format_rate(44, 36) == "55,0% [44,1%-65,4%] (44-36)",
+		"format_rate legivel: " + BalanceSim.format_rate(44, 36))
+	var fp1 := BalanceSim.measurement_fingerprint(12345, 2, 20, 2)
+	var fp2 := BalanceSim.measurement_fingerprint(12345, 2, 20, 2)
+	check(fp1 == fp2 and fp1.length() == 16,
+		"fingerprint estavel na mesma medicao (%s)" % fp1)
+	var zoner_path := "res://data/characters/zoner.tres"
+	var zoner_txt := FileAccess.get_file_as_string(zoner_path)
+	var fp_alterado := BalanceSim.measurement_fingerprint(12345, 2, 20, 2,
+		{zoner_path: zoner_txt.replace("950", "951")})
+	check(fp_alterado != fp1,
+		"fingerprint muda ao alterar vida do Zoner em copia de teste")
+	check(BalanceSim.measurement_fingerprint(777, 2, 20, 2) != fp1,
+		"fingerprint muda com a seed da rodada")
+
 	# --- Cena + partida CPU x CPU deterministica ---
 	SimClock.enable_virtual(0)
 	var cena = load("res://scenes/cenario.tscn").instantiate()
@@ -88,6 +119,9 @@ func _init() -> void:
 			somas_ok = false
 	check(somas_ok, "cada confronto soma vitorias + empates = partidas")
 	var relatorio := sim.format_report(rr)
+	check("fingerprint da medicao:" in relatorio
+		and "Wilson 95%" in relatorio and "[" in relatorio,
+		"relatorio traz fingerprint e intervalo de Wilson")
 	check("balanced (P1) x zoner (P2)" in relatorio
 		and "zoner (P1) x balanced (P2)" in relatorio
 		and "win rate por personagem" in relatorio,

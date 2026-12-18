@@ -13,6 +13,11 @@ extends Node
 #
 # Uso pela linha de comando: tools/run_balance.gd. Testes:
 # tests/test_balance_harness.gd.
+#
+# Relatorio com intervalo de confianca de Wilson 95% e fingerprint
+# da medicao (ideia do STICKBLADE ARENA, aprovada em 2026-12-18):
+# win rate sem tamanho de amostra engana, e somar medicoes de
+# versoes diferentes do balanceamento contamina a decisao.
 
 const FRAME_SEC := 1.0 / 60.0
 const BUTTONS := ["punch_light", "punch_heavy", "kick_light", "kick_heavy"]
@@ -21,6 +26,84 @@ const DIRECTIONS := [
 	Vector2(0, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1),
 	Vector2(-1, -1),
 ]
+
+
+# --- Estatistica e fingerprint da medicao (STICKBLADE ARENA) ---
+
+# Intervalo de Wilson 95% para wins/n. Retorna Vector2(baixo, alto)
+# em fracao 0..1. n=0 devolve o intervalo inteiro, sem quebrar.
+static func wilson_interval(wins: int, n: int) -> Vector2:
+	if n <= 0:
+		return Vector2(0.0, 1.0)
+	var z := 1.959964
+	var phat := clampf(float(wins) / float(n), 0.0, 1.0)
+	var denom := 1.0 + z * z / float(n)
+	var centro := (phat + z * z / (2.0 * float(n))) / denom
+	var margem := z * sqrt(phat * (1.0 - phat) / float(n)
+		+ z * z / (4.0 * float(n * n))) / denom
+	return Vector2(clampf(centro - margem, 0.0, 1.0),
+		clampf(centro + margem, 0.0, 1.0))
+
+static func _pct(valor: float) -> String:
+	return ("%.1f" % (valor * 100.0)).replace(".", ",") + "%"
+
+# Ex.: 55,0% [44,1%-65,4%] (44-36)
+static func format_rate(wins: int, losses: int, draws: int = 0) -> String:
+	var n := wins + losses + draws
+	var intervalo := wilson_interval(wins, n)
+	var taxa := float(wins) / float(n) if n > 0 else 0.0
+	return "%s [%s-%s] (%d-%d)" % [_pct(taxa), _pct(intervalo.x),
+		_pct(intervalo.y), wins, losses]
+
+static func _tres_paths(dir_path: String) -> Array:
+	var paths: Array = []
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return paths
+	for nome in dir.get_files():
+		if nome.ends_with(".tres"):
+			paths.append(dir_path + "/" + nome)
+	paths.sort()
+	return paths
+
+# Manifesto canonico do que define a medicao: parametros da rodada,
+# todos os .tres de golpes e personagens (dano, vida, counter,
+# personalidade), peso do triangulo, regra de chip lida do codigo
+# e parametros do nivel de IA. content_overrides (path -> texto)
+# existe pros testes provarem que mudar um valor muda o hash sem
+# tocar nos arquivos de verdade.
+static func measurement_manifest(seed_value: int, level: int,
+		matches: int, rounds_to_win: int,
+		content_overrides: Dictionary = {}) -> String:
+	var partes: Array[String] = []
+	partes.append("seed=%d level=%d matches=%d rounds_to_win=%d" % [
+		seed_value, level, matches, rounds_to_win])
+	partes.append("triangle_weight=%s" % str(CharacterData.TRIANGLE_WEIGHT))
+	if level >= 0 and level < AIInputComponent.LEVELS.size():
+		partes.append("ai_level=%s" % str(AIInputComponent.LEVELS[level]))
+	var hurt := FileAccess.get_file_as_string(
+		"res://components/box/HurtBoxComponent.gd")
+	for linha in hurt.split("\n"):
+		if "base_damage >=" in linha and "final_damage" in linha:
+			partes.append("chip_rule=" + linha.strip_edges())
+	for dir_path in ["res://data/characters", "res://data/moves"]:
+		for path in _tres_paths(dir_path):
+			var conteudo := String(content_overrides.get(path,
+				FileAccess.get_file_as_string(path)))
+			partes.append(path + "\n" + conteudo)
+	return "\n---\n".join(partes)
+
+static func fingerprint_for_manifest(manifest: String) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(manifest.to_utf8_buffer())
+	return ctx.finish().hex_encode().substr(0, 16)
+
+static func measurement_fingerprint(seed_value: int, level: int,
+		matches: int, rounds_to_win: int,
+		content_overrides: Dictionary = {}) -> String:
+	return fingerprint_for_manifest(measurement_manifest(
+		seed_value, level, matches, rounds_to_win, content_overrides))
 
 var cena: Node = null
 var p1: Fighter = null
@@ -255,6 +338,8 @@ func run_round_robin(matches_per_matchup: int, seed_value: int,
 				_: agg["draws"] += 1
 		results.append(agg)
 	return {
+		"fingerprint": measurement_fingerprint(seed_value, level,
+			matches_per_matchup, rounds_to_win),
 		"seed": seed_value, "level": level,
 		"rounds_to_win": rounds_to_win,
 		"matches_per_matchup": matches_per_matchup,
@@ -266,6 +351,8 @@ func format_report(result: Dictionary) -> String:
 	lines.append("=== HARNESS IA x IA (seed %d, IA nivel %d, melhor de %d rounds) ===" % [
 		int(result["seed"]), int(result["level"]),
 		int(result["rounds_to_win"]) * 2 - 1])
+	lines.append("fingerprint da medicao: %s (hash de: parametros da rodada, .tres de golpes/personagens incl. vida/counter/personalidade, peso do triangulo, regra de chip e nivel de IA; nao some medicoes com fingerprint diferente)" % String(result.get("fingerprint", "?")))
+	lines.append("win rates com intervalo de confianca de Wilson 95%")
 	var totals: Dictionary = {}
 	for agg in result["matchups"]:
 		var matches := int(agg["matches"])
@@ -274,10 +361,10 @@ func format_report(result: Dictionary) -> String:
 		var avg_sec := 0.0
 		if int(agg["rounds"]) > 0:
 			avg_sec = float(agg["fight_frames"]) / 60.0 / float(agg["rounds"])
-		lines.append("%s (P1) x %s (P2): %d partidas | P1 %.1f%% (%d) | P2 %.1f%% (%d) | empates %d | rounds %d | duracao media do round %.1fs" % [
+		lines.append("%s (P1) x %s (P2): %d partidas | P1 %s | P2 %s | empates %d | rounds %d | duracao media do round %.1fs" % [
 			agg["p1_name"], agg["p2_name"], matches,
-			100.0 * p1w / maxi(matches, 1), p1w,
-			100.0 * p2w / maxi(matches, 1), p2w,
+			format_rate(p1w, p2w, int(agg["draws"])),
+			format_rate(p2w, p1w, int(agg["draws"])),
 			int(agg["draws"]), int(agg["rounds"]), avg_sec])
 		# Agregado por personagem, mirrors fora (senao vitoria e
 		# derrota do mesmo personagem inflam os dois lados).
@@ -293,8 +380,9 @@ func format_report(result: Dictionary) -> String:
 	for nome in totals:
 		var t: Dictionary = totals[nome]
 		var jogos := int(t["wins"]) + int(t["losses"]) + int(t["draws"])
-		lines.append("%s: %.1f%% (%dV %dD %dE em %d partidas)" % [
-			nome, 100.0 * int(t["wins"]) / maxi(jogos, 1),
+		lines.append("%s: %s (%dV %dD %dE em %d partidas)" % [
+			nome, format_rate(int(t["wins"]), int(t["losses"]),
+				int(t["draws"])),
 			int(t["wins"]), int(t["losses"]), int(t["draws"]), jogos])
 	return "\n".join(lines)
 
