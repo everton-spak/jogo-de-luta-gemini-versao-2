@@ -71,6 +71,15 @@ var charge_multiplier: float = 1.0
 var _pre_charge_velocity: Vector2 = Vector2.ZERO
 # Marca lifecycle bloqueado por hold (pode ser antes da anim atingir charge_pause_frame).
 var _charge_blocked: bool = false
+# Carga ja encerrada neste golpe: apos o primeiro release, reaperto do
+# mesmo botao so rearma o BRILHO visual (efeito aprovado pelo Everton),
+# sem congelar velocidade, sem postura agachada e sem mudar dano.
+# Antes, reaperto reativava a carga: mash no shoryuken congelava o
+# deslize no chao (LP 195px -> 42px) e matava a subida no ar.
+var _charge_consumed: bool = false
+var _repress_was_held: bool = false
+# Contador de brilhos de reaperto neste golpe (testes/leitura).
+var repress_pulse_count: int = 0
 # Último tier pulsado — força pulse imediato em transição de tier.
 var _last_pulse_tier: String = ""
 
@@ -119,6 +128,9 @@ func reset_charge() -> void:
 	charge_multiplier = 1.0
 	_pre_charge_velocity = Vector2.ZERO
 	_charge_blocked = false
+	_charge_consumed = false
+	_repress_was_held = false
+	repress_pulse_count = 0
 	_last_pulse_tier = ""
 
 # Inferência do botão de carga a partir das dimensões do golpe.
@@ -136,6 +148,21 @@ func charging_button_for(state) -> String:
 # Processa a fase de charge. Retorna `true` se o state está pausado (caller deve
 # pular sua própria física neste frame).
 func tick_charge(state, charging_btn: String) -> bool:
+	if _charge_consumed:
+		# Reaperto pos-release: so brilho. Borda de subida do mesmo botao
+		# dispara o pulse da carga; nenhum efeito fisico ou de dano.
+		var held_now: bool = input != null and input.is_action_pressed(charging_btn)
+		if held_now and not _repress_was_held:
+			repress_pulse_count += 1
+			if state.vfx:
+				var tier := "normal"
+				if charge_multiplier >= super_multiplier:
+					tier = "super"
+				elif charge_multiplier > normal_multiplier:
+					tier = "strong"
+				state.vfx.play_charge_pulse(tier, float(PULSE_FADE_BY_TIER.get(tier, 0.25)))
+		_repress_was_held = held_now
+		return false
 	if state.charge_pause_frame < 0 or not state.anim:
 		return false
 
@@ -189,6 +216,8 @@ func tick_charge(state, charging_btn: String) -> bool:
 
 	_is_charging = false
 	_charge_blocked = false
+	_charge_consumed = true
+	_repress_was_held = false
 	state.anim.resume()
 	return false
 
