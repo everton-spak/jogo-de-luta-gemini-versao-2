@@ -1,0 +1,39 @@
+{
+  "character_id": "zoner",
+  "display_name": "Zoner",
+  "package_version": 1,
+  "usage_sources": [
+    "res://scenes/player.tscn",
+    "res://scenes/hadouken_projectile.tscn"
+  ],
+  "notes": "Usa os mesmos sprites do Equilibrado tingidos de verde (tint no zoner.tres); arte propria pendente.",
+  "assets": [
+    {
+      "path": "res://shin ryu sprites/animaçoes/",
+      "kind": "sprite_frames",
+      "provenance": "Sprites de referencia de personagem conhecido, ja presentes no repositorio; origem exata nao registrada.",
+      "license": "desconhecida",
+      "temporary_reference": true,
+      "shared_ok": false,
+      "notes": "Substituir por arte propria ou licenciada antes de publicar/vender."
+    },
+    {
+      "path": "res://shin ryu sprites/hurt/",
+      "kind": "sprite_frames",
+      "provenance": "Sprites de referencia de personagem conhecido, ja presentes no repositorio; origem exata nao registrada.",
+      "license": "desconhecida",
+      "temporary_reference": true,
+      "shared_ok": false,
+      "notes": "Substituir por arte propria ou licenciada antes de publicar/vender."
+    },
+    {
+      "path": "res://shin ryu sprites/efeitos/",
+      "kind": "efeitos_projetil",
+      "provenance": "Efeitos de referencia ja presentes no repositorio; origem exata nao registrada.",
+      "license": "desconhecida",
+      "temporary_reference": true,
+      "shared_ok": true,
+      "notes": "Efeito compartilhado intencionalmente entre os lutadores atuais; ainda assim bloqueia publicacao/venda."
+    }
+  ]
+}
