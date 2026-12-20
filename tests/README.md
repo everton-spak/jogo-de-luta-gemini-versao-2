@@ -114,3 +114,13 @@ tabela-resumo sinalizando confrontos fora da faixa de equilibrio
 de 45-55% (mirrors a parte); `--mode=fuzz --frames=36000
 --seed=12345` injeta inputs
 aleatorios nos dois lutadores checando invariantes a cada frame.
+
+## Cancel por resultado (etapa 1)
+
+`test_cancel_por_resultado.gd` (27 checagens): listas
+whiff/block/hit/neutral do CancelComponent reproduzindo as regras
+anteriores (tier, gatling, self-cancel, hit-confirm exigido ou nao,
+limite de special-cancels), anti-loop de golpes ja usados na
+sequencia fora do self-cancel permitido e reset ao voltar ao neutro.
+Rode com
+`godot --headless --path . --script res://tests/test_cancel_por_resultado.gd`.

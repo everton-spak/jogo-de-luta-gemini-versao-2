@@ -44,7 +44,8 @@ em componentes e uma **FSM Dimensional** para os lutadores.
 - Reaperto com brilho no shoryuken em 2026-12-19 (decisão do autor, nenhum número de balanceamento mudou): apertar de novo o mesmo botão de soco durante o golpe rearma só o brilho visual da carga, sem congelar o personagem, sem afundar/agachar o sprite, sem matar a subida no ar e sem mudar dano (LP 105, HP 140). Antes, o reaperto reativava a fase de carga: mash no chão derrubava a subida de 195px pra 42px (LP) e de 293px pra 35px (HP), e no ar zerava a velocidade vertical e caía pra FallState. A carga de verdade continua igual: segurar na fase inicial carrega (forte 1,5x com 1,2s, super 2,5x com 3s) e soltar lança; depois do release, reaperto é só visual, também nos outros golpes de carga (hadouken, tatsumaki, joudan), sem travar nenhum deles.
 - Matriz completa automática no harness em 2026-12-19 (ideia do TOKKEN, nenhum número de balanceamento mudou): `--mode=matrix` descobre o roster automaticamente dos `.tres` em `data/characters/` (lutador novo entra só com o arquivo de dados, sem mudar código), roda todos contra todos dos dois lados incluindo mirrors — com os 6 lutadores do blueprint serão 36 confrontos direcionados — e entrega tabela-resumo por confronto com placar, win rate com intervalo de Wilson 95%, duração média do round, fingerprint da medição e sinalização dos confrontos fora da faixa de equilíbrio combinada de 45–55% (mirrors sinalizados à parte, como checagem de assimetria de lado). O modo `--mode=sim` continua igual.
 - Autoria visual de hitbox/hurtbox por frame em 2026-12-20 (ideia do Fxll3n/FightEngine, nenhum número atual mudou): no treino, **B** congela o jogo e mostra a hitbox (vermelha) e a hurtbox (verde) sobre o sprite do P1, com golpe, variante close/far, animação e frame identificados. `[`/`]` troca o golpe, Tab alterna close/far, `,`/`.` avança e volta frame, setas movem a hitbox (Ctrl = passo de 5px), Shift+setas muda o tamanho, R desfaz o rascunho, Enter grava offset/tamanho de volta no `.tres` do golpe e Esc/B cancela sem gravar nada. Abrir, ajustar e cancelar não altera arquivo nenhum. Limite honesto: a hurtbox atual é por postura (stand/crouch/air), não por frame de golpe, então ela é mostrada mas não editada nem gravada; active/recovery continuam vindo da animação (o painel mostra a estimativa em frames, sem registrar nos `.tres`, pra não mudar duração de golpe). Pra criar os 4 lutadores restantes: duplicar um `.tres` de golpe parecido, apontar o estado pra ele e ajustar a caixa vendo o sprite, em vez de chutar número.
-- Testes combinados: 405 checagens, 0 falhas, em 25 arquivos de teste (Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34, harness de balanceamento 32, block de projétil da IA 14, avanço/pulo da IA 15, pressão da IA 21, blast do Zoner pacote 2 9, pacote 3 14, pacote 1 9, pacote 4 12, personalidade de CPU 11, trade simultâneo 10, offset simétrico 10, validador de pacote 12, mash do shoryuken 15 e autoria de caixas 18).
+- Cancel por resultado, etapa 1, em 2026-12-20 (ideia do Castagne, nenhum número de balanceamento mudou): o `CancelComponent` agora decide também pelo resultado do contato, com listas separadas whiff/block/hit/neutral dizendo quais categorias de regra valem em cada resultado, e registra os golpes já usados na sequência, bloqueando repetir um deles fora do self-cancel permitido (anti-loop sem depender só do limite de special-cancels). As listas padrão reproduzem exatamente as regras anteriores (tier, janela de fase, gatling, self-cancel, hit-confirm e limite de special-cancels): matriz seed 12345 antes e depois idêntica, Balanced 57,5% (23–17) sem mirrors, mesmo fingerprint. Exceções por golpe (cancela no hit mas não no block, cancel no whiff) são etapa 2, uma de cada vez e só com aprovação.
+- Testes combinados: 432 checagens, 0 falhas, em 26 arquivos de teste (Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34, harness de balanceamento 32, block de projétil da IA 14, avanço/pulo da IA 15, pressão da IA 21, blast do Zoner pacote 2 9, pacote 3 14, pacote 1 9, pacote 4 12, personalidade de CPU 11, trade simultâneo 10, offset simétrico 10, validador de pacote 12, mash do shoryuken 15, autoria de caixas 18 e cancel por resultado 27).
 - Falta da Fase F: os outros 4 lutadores do blueprint e arte própria (hoje o Zoner usa o mesmo sprite do Equilibrado, com cor verde). Fase G (replay/online) continua para depois, só se online virar objetivo.
 
 ## Arquitetura
@@ -81,7 +82,7 @@ transição é permitida.
 
 - Ataques stand/crouch/air leves e pesados.
 - Especiais: hadouken, tatsumaki, shoryuken, joudan e divekick.
-- Cancelamentos por tier, janela de fase, gatling, self-cancel e hit confirm.
+- Cancelamentos por tier, janela de fase, gatling, self-cancel, hit confirm, listas por resultado de contato (whiff/block/hit/neutral) e anti-loop de golpes já usados na sequência.
 - Input com histórico, motions, charge e prioridade explícita
   (shoryuken antes de hadouken).
 - Bloqueio, knockdown, wakeup, throw tech, dizzy, guard broken e wall splat.
@@ -126,6 +127,8 @@ godot --headless --path . --script res://tests/test_trade_simultaneo.gd
 godot --headless --path . --script res://tests/test_offset_simetrico.gd
 godot --headless --path . --script res://tests/test_fighter_package_validator.gd
 godot --headless --path . --script res://tests/test_shoryuken_mash.gd
+godot --headless --path . --script res://tests/test_box_authoring.gd
+godot --headless --path . --script res://tests/test_cancel_por_resultado.gd
 ```
 
 Validador de pacote de lutador (ferramenta, não é teste):
@@ -143,7 +146,7 @@ godot --headless --fixed-fps 60 --path . --script res://tools/run_balance.gd -- 
 godot --headless --fixed-fps 60 --path . --script res://tools/run_balance.gd -- --mode=fuzz --frames=36000 --seed=12345
 ```
 
-Saída esperada: 405 checagens combinadas, 0 falhas — Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34, harness de balanceamento 32, block de projétil da IA 14, avanço/pulo da IA 15, pressão da IA 21, blast do Zoner pacote 2 9, pacote 3 14, pacote 1 9, pacote 4 12, personalidade de CPU 11, trade simultâneo 10, offset simétrico 10, validador de pacote 12, mash do shoryuken 15 e autoria de caixas 18. Detalhes em
+Saída esperada: 432 checagens combinadas, 0 falhas — Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 38, rebinding 34, harness de balanceamento 32, block de projétil da IA 14, avanço/pulo da IA 15, pressão da IA 21, blast do Zoner pacote 2 9, pacote 3 14, pacote 1 9, pacote 4 12, personalidade de CPU 11, trade simultâneo 10, offset simétrico 10, validador de pacote 12, mash do shoryuken 15, autoria de caixas 18 e cancel por resultado 27. Detalhes em
 [`tests/README.md`](tests/README.md).
 
 Ressalvas: a IA foi validada por teste headless, não em partida longa; o timing do hadouken dela pode precisar de ajuste em jogo. Wall jump/air dash também foram validados por teste, não jogando — a sensação no canto e o tempo grudado na parede ainda precisam de confirmação em jogo. O frame meter/painel de frame data também foi validado headless; legibilidade e posição na tela ainda precisam de confirmação jogando. O rebinding também foi validado headless; apertar as teclas de verdade no painel ainda precisa de confirmação jogando.
@@ -169,9 +172,9 @@ Pesquisa diária de projetos de jogos de luta comparados com este jogo; só entr
 
 ### Pesquisa inicial (08/12/2026)
 
-Projetos pesquisados na varredura inicial, antes da pesquisa diária. Foram estudados como referência; do Castagne entrou o rebinding de controles (F12), os demais não foram incorporados.
+Projetos pesquisados na varredura inicial, antes da pesquisa diária. Foram estudados como referência; do Castagne entraram o rebinding de controles (F12) e o cancel por resultado (etapa 1), os demais não foram incorporados.
 
-- **Castagne** — engine de luta para Godot (linha estável Godot 3; reescrita em Rust/Godot 4 em andamento), com editor de personagem e rollback. Entrou: rebinding de controles do P1 (F12 na seleção). Não usado: o resto (engine/editor/rollback).
+- **Castagne** — engine de luta para Godot (linha estável Godot 3; reescrita em Rust/Godot 4 em andamento), com editor de personagem e rollback. Entrou: rebinding de controles do P1 (F12 na seleção) e cancel por resultado com lista de golpes já usados (etapa 1, reproduzindo as regras anteriores). Não usado: o resto (engine/editor/rollback).
 - **Sakuga Engine** — framework de luta Godot 4 em C#, com rollback e movesets como Resources. Não usado.
 - **Godot Rollback Netcode** — addon de rollback/predição estilo GGPO para Godot 4. Não usado.
 - **netfox** — biblioteca de netcode para Godot 4, com rollback cliente-servidor. Não usado.

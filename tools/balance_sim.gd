@@ -328,9 +328,8 @@ func _reset_input_state(fighter: Fighter) -> void:
 		stun_system._was_critical = false
 	var cancel = fighter.get_component("CancelComponent")
 	if cancel:
-		cancel._special_cancels_used = 0
-		cancel._hit_confirmed = false
-		cancel._current_attack_name = ""
+		# Inclui resultado de contato e golpes usados da sequencia.
+		cancel.reset_combo_state()
 	var attack = fighter.get_component("AttackComponent")
 	if attack:
 		attack._frames = 0

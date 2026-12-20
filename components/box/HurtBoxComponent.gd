@@ -286,6 +286,14 @@ func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null,
 		}
 	}
 
+	# Cancel por resultado: avisa o atacante que o contato foi defendido,
+	# pra lista "block" valer na janela de cancel dele. Nao desfaz o
+	# hit-confirm (contato sempre confirmou, comportamento historico).
+	if is_blocking and atk_fighter and is_instance_valid(atk_fighter):
+		var atk_cancel = atk_fighter.get_component("CancelComponent")
+		if atk_cancel and atk_cancel.has_method("confirm_block"):
+			atk_cancel.confirm_block()
+
 	main_fsm.enter(payload)
 	strike_received.emit(atk_fighter, is_blocking, hitstun_dur, target_type)
 	return true
