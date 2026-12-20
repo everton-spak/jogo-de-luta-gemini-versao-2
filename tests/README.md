@@ -95,15 +95,22 @@ simples. Rode com
 
 ## Harness de balanceamento IA x IA + fuzz
 
-`test_balance_harness.gd` (24 checagens): relogio virtual
+`test_balance_harness.gd` (32 checagens): relogio virtual
 (`SimClock`, desligado = relogio real), seed fixa na IA, partida
 CPU x CPU deterministica (mesma seed = mesmo vencedor, frames e HP
-final), round-robin curto com relatorio de win rate e fuzz curto
-sem violacoes. Rode com `--fixed-fps` pra simular rapido:
+final), round-robin curto com relatorio de win rate, matriz completa
+automatica (descoberta do roster, confrontos direcionados e
+mirrors, sinalizacao fora da faixa 45-55%, determinismo por seed)
+e fuzz curto sem violacoes. Rode com `--fixed-fps` pra simular rapido:
 `godot --headless --fixed-fps 60 --path . --script res://tests/test_balance_harness.gd`.
 
 A ferramenta em si fica em `tools/run_balance.gd`:
 `--mode=sim --matches=4 --rounds=2 --level=2 --seed=12345` roda o
 round-robin (balanced/zoner dos dois lados e mirrors) e imprime o
-win rate; `--mode=fuzz --frames=36000 --seed=12345` injeta inputs
+win rate; `--mode=matrix --matches=20 --rounds=2 --level=2
+--seed=12345` descobre o roster em `data/characters/*.tres`, roda
+todos contra todos dos dois lados incl. mirrors e imprime a
+tabela-resumo sinalizando confrontos fora da faixa de equilibrio
+de 45-55% (mirrors a parte); `--mode=fuzz --frames=36000
+--seed=12345` injeta inputs
 aleatorios nos dois lutadores checando invariantes a cada frame.

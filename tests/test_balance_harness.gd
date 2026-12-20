@@ -127,6 +127,55 @@ func _init() -> void:
 		and "win rate por personagem" in relatorio,
 		"relatorio traz confrontos dos dois lados e win rate")
 
+	# --- Matriz completa automatica (TOKKEN) ---
+	var roster_paths := BalanceSim.discover_roster_paths()
+	check(roster_paths.size() == 2
+		and "balanced.tres" in String(roster_paths[0])
+		and "zoner.tres" in String(roster_paths[1]),
+		"matriz descobre roster em data/characters/*.tres: %s" % str(roster_paths))
+	var seis := BalanceSim.matrix_matchups(6)
+	var direcionados := {}
+	var mirrors := 0
+	for par in seis:
+		direcionados["%d-%d" % [int(par[0]), int(par[1])]] = true
+		if int(par[0]) == int(par[1]): mirrors += 1
+	check(seis.size() == 36 and direcionados.size() == 36 and mirrors == 6,
+		"roster de 6 gera 36 confrontos direcionados, 6 mirrors")
+	check(BalanceSim.balance_flag(10, 20, false).begins_with("OK")
+		and BalanceSim.balance_flag(9, 20, false).begins_with("OK")
+		and BalanceSim.balance_flag(11, 20, false).begins_with("OK"),
+		"faixa 45-55% inclui as bordas")
+	check(BalanceSim.balance_flag(16, 20, false).begins_with("FORA")
+		and BalanceSim.balance_flag(4, 20, false).begins_with("FORA"),
+		"fora da faixa 45-55% e sinalizado dos dois lados")
+	check(BalanceSim.balance_flag(19, 20, true).begins_with("MIRROR FORA")
+		and BalanceSim.balance_flag(10, 20, true).begins_with("MIRROR ok"),
+		"mirror sinalizado a parte como assimetria de lado")
+	check(BalanceSim.matrix_match_seed(12345, 2, 3)
+		== BalanceSim.matrix_match_seed(12345, 2, 3)
+		and BalanceSim.matrix_match_seed(12345, 2, 3)
+		!= BalanceSim.matrix_match_seed(12345, 3, 3),
+		"seed da matriz deterministica por confronto e partida")
+	var matriz: Dictionary = await sim.run_matrix(1, 12345, 2, 1)
+	var tabela := sim.format_matrix_report(matriz)
+	check((matriz["roster"] as Array).size() == 2
+		and (matriz["matchups"] as Array).size() == 4
+		and "MATRIZ COMPLETA" in tabela
+		and "fingerprint da medicao:" in tabela
+		and "sinalizacao" in tabela
+		and "confrontos sinalizados fora da faixa:" in tabela,
+		"matriz roda roster atual e tabela traz fingerprint e sinalizacao")
+	var matriz2: Dictionary = await sim.run_matrix(1, 12345, 2, 1)
+	var placares_iguais := true
+	for i in (matriz["matchups"] as Array).size():
+		var a: Dictionary = matriz["matchups"][i]
+		var b: Dictionary = matriz2["matchups"][i]
+		if int(a["p1_match_wins"]) != int(b["p1_match_wins"]) \
+				or int(a["p2_match_wins"]) != int(b["p2_match_wins"]) \
+				or int(a["fight_frames"]) != int(b["fight_frames"]):
+			placares_iguais = false
+	check(placares_iguais, "matriz mesma seed reproduz placares e frames")
+
 	# --- Fuzz curto sem violacoes ---
 	var fz: Dictionary = await sim.run_fuzz(1800, 999)
 	check(int(fz["frames"]) == 1800, "fuzz roda os frames pedidos")

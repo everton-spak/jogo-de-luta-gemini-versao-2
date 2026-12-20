@@ -6,10 +6,16 @@ extends SceneTree
 #   godot --headless --fixed-fps 60 --path . \
 #     --script res://tools/run_balance.gd -- --mode=sim --matches=4 --seed=12345 --level=2 --rounds=2
 #   godot --headless --fixed-fps 60 --path . \
+#     --script res://tools/run_balance.gd -- --mode=matrix --matches=20 --seed=12345 --level=2 --rounds=2
+#   godot --headless --fixed-fps 60 --path . \
 #     --script res://tools/run_balance.gd -- --mode=fuzz --frames=36000 --seed=12345
 #
 # --mode=sim: round-robin CPU x CPU (balanced/zoner dos dois lados
 #   e mirrors), relatorio de win rate por matchup e por personagem.
+# --mode=matrix: matriz completa automatica (TOKKEN): descobre o
+#   roster em data/characters/*.tres, roda todos contra todos dos
+#   dois lados incl. mirrors e entrega tabela-resumo sinalizando
+#   confrontos fora da faixa de equilibrio de 45-55%.
 # --mode=fuzz: inputs aleatorios nos dois lutadores checando
 #   invariantes; sai com codigo 1 se achar violacao.
 # Mesma seed = mesma simulacao.
@@ -58,8 +64,13 @@ func _init() -> void:
 		var matches := int(_arg(args, "matches", "4"))
 		var level := int(_arg(args, "level", "2"))
 		var rounds := int(_arg(args, "rounds", "2"))
-		var r: Dictionary = await sim.run_round_robin(
-			matches, seed_value, level, rounds)
-		print(sim.format_report(r))
+		if mode == "matrix":
+			var rm: Dictionary = await sim.run_matrix(
+				matches, seed_value, level, rounds)
+			print(sim.format_matrix_report(rm))
+		else:
+			var r: Dictionary = await sim.run_round_robin(
+				matches, seed_value, level, rounds)
+			print(sim.format_report(r))
 	SimClock.disable_virtual()
 	quit(exit_code)

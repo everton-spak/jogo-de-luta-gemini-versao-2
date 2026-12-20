@@ -14,6 +14,11 @@ extends Node
 # Uso pela linha de comando: tools/run_balance.gd. Testes:
 # tests/test_balance_harness.gd.
 #
+# Matriz completa automatica (ideia do TOKKEN, aprovada em
+# 2026-12-19): descobre o roster em data/characters/*.tres e roda
+# todos contra todos dos dois lados, mirrors incluidos, com tabela
+# sinalizando confrontos fora da faixa de equilibrio de 45-55%.
+#
 # Relatorio com intervalo de confianca de Wilson 95% e fingerprint
 # da medicao (ideia do STICKBLADE ARENA, aprovada em 2026-12-18):
 # win rate sem tamanho de amostra engana, e somar medicoes de
@@ -54,6 +59,44 @@ static func format_rate(wins: int, losses: int, draws: int = 0) -> String:
 	var taxa := float(wins) / float(n) if n > 0 else 0.0
 	return "%s [%s-%s] (%d-%d)" % [_pct(taxa), _pct(intervalo.x),
 		_pct(intervalo.y), wins, losses]
+
+const BALANCE_BAND_LOW := 0.45
+const BALANCE_BAND_HIGH := 0.55
+const CHARACTERS_DIR := "res://data/characters"
+
+# Descoberta do roster: todo .tres em data/characters/ e um
+# lutador. Adicionar um dos 4 restantes do blueprint e so soltar
+# o .tres dele la; a matriz passa a inclui-lo sem mudar codigo.
+static func discover_roster_paths(dir_path: String = CHARACTERS_DIR) -> Array:
+	return _tres_paths(dir_path)
+
+# Todos os confrontos direcionados de um roster, mirrors incluidos:
+# n lutadores geram n*n confrontos (6 lutadores = 36).
+static func matrix_matchups(roster_size: int) -> Array:
+	var matchups: Array = []
+	for i in roster_size:
+		for j in roster_size:
+			matchups.append([i, j])
+	return matchups
+
+# Seed deterministica de cada partida da matriz: mesma seed da
+# rodada reproduz a matriz inteira, confronto a confronto.
+static func matrix_match_seed(seed_value: int, matchup_index: int,
+		match_index: int) -> int:
+	return seed_value + matchup_index * 100003 + match_index * 101
+
+# Sinalizacao da faixa de equilibrio combinada (45-55%), pela taxa
+# do P1. Mirror nao mede balanceamento entre personagens: mede
+# assimetria de lado, entao e sinalizado a parte.
+static func balance_flag(p1_wins: int, matches: int, is_mirror: bool) -> String:
+	if matches <= 0:
+		return "SEM PARTIDAS"
+	var taxa := float(p1_wins) / float(matches)
+	var dentro := taxa >= BALANCE_BAND_LOW and taxa <= BALANCE_BAND_HIGH
+	if is_mirror:
+		return "MIRROR ok (lado equilibrado)" if dentro \
+			else "MIRROR FORA DA FAIXA (assimetria de lado?)"
+	return "OK (45-55%)" if dentro else "FORA DA FAIXA 45-55%"
 
 static func _tres_paths(dir_path: String) -> Array:
 	var paths: Array = []
@@ -117,11 +160,19 @@ func setup(cena_node: Node) -> void:
 	p2 = cena.get_node("Opponent") as Fighter
 	mm = cena.get_node("MatchManager") as MatchManager
 	_characters.clear()
-	for path in mm.CHARACTER_PATHS:
-		_characters.append(load(path))
+	for path in discover_roster_paths():
+		var data = load(path)
+		if data != null and String(data.get("character_id")) != "":
+			_characters.append(data)
 
 func character_name(index: int) -> String:
 	return String(_characters[index].character_id)
+
+func roster_names() -> Array:
+	var nomes: Array = []
+	for i in _characters.size():
+		nomes.append(character_name(i))
+	return nomes
 
 # Espera n frames de fisica avancando o relogio virtual junto.
 func wait_frames(n: int) -> void:
@@ -310,11 +361,7 @@ func _health(fighter: Fighter) -> int:
 # incluindo mirrors. matches_per_matchup partidas por confronto.
 func run_round_robin(matches_per_matchup: int, seed_value: int,
 		level: int = 2, rounds_to_win: int = 2) -> Dictionary:
-	var matchups: Array = []
-	var n := _characters.size()
-	for i in n:
-		for j in n:
-			matchups.append([i, j])
+	var matchups := matrix_matchups(_characters.size())
 	var results: Array = []
 	for m in matchups.size():
 		var pair: Array = matchups[m]
@@ -326,7 +373,7 @@ func run_round_robin(matches_per_matchup: int, seed_value: int,
 			"draws": 0, "rounds": 0, "fight_frames": 0,
 		}
 		for k in matches_per_matchup:
-			var match_seed := seed_value + m * 100003 + k * 101
+			var match_seed := matrix_match_seed(seed_value, m, k)
 			var r := await run_match(pair[0], pair[1], match_seed,
 				level, rounds_to_win)
 			agg["matches"] += 1
@@ -338,6 +385,7 @@ func run_round_robin(matches_per_matchup: int, seed_value: int,
 				_: agg["draws"] += 1
 		results.append(agg)
 	return {
+		"roster": roster_names(),
 		"fingerprint": measurement_fingerprint(seed_value, level,
 			matches_per_matchup, rounds_to_win),
 		"seed": seed_value, "level": level,
@@ -345,6 +393,65 @@ func run_round_robin(matches_per_matchup: int, seed_value: int,
 		"matches_per_matchup": matches_per_matchup,
 		"matchups": results,
 	}
+
+# Modo matriz (TOKKEN): mesmo motor do round-robin, com o roster
+# descoberto dos .tres e tabela-resumo sinalizada ao final.
+func run_matrix(matches_per_matchup: int, seed_value: int,
+		level: int = 2, rounds_to_win: int = 2) -> Dictionary:
+	var result := await run_round_robin(matches_per_matchup, seed_value,
+		level, rounds_to_win)
+	result["mode"] = "matrix"
+	return result
+
+func format_matrix_report(result: Dictionary) -> String:
+	var roster: Array = result.get("roster", [])
+	var lines: Array[String] = []
+	lines.append("=== MATRIZ COMPLETA IA x IA (seed %d, IA nivel %d, melhor de %d rounds) ===" % [
+		int(result["seed"]), int(result["level"]),
+		int(result["rounds_to_win"]) * 2 - 1])
+	lines.append("roster descoberto em data/characters/*.tres: %s (%d lutadores, %d confrontos direcionados incl. mirrors, %d partidas por confronto)" % [
+		", ".join(roster), roster.size(),
+		(result["matchups"] as Array).size(),
+		int(result["matches_per_matchup"])])
+	lines.append("fingerprint da medicao: %s (nao some medicoes com fingerprint diferente)" % String(result.get("fingerprint", "?")))
+	lines.append("faixa de equilibrio combinada: 45-55% (win rate do P1, intervalo de Wilson 95%)")
+	lines.append("confronto | placar P1-P2-E | win rate P1 [Wilson 95%] | duracao media do round | sinalizacao")
+	var totals: Dictionary = {}
+	var fora := 0
+	for agg in result["matchups"]:
+		var matches := int(agg["matches"])
+		var p1w := int(agg["p1_match_wins"])
+		var p2w := int(agg["p2_match_wins"])
+		var draws := int(agg["draws"])
+		var avg_sec := 0.0
+		if int(agg["rounds"]) > 0:
+			avg_sec = float(agg["fight_frames"]) / 60.0 / float(agg["rounds"])
+		var is_mirror := String(agg["p1_name"]) == String(agg["p2_name"])
+		var flag := balance_flag(p1w, matches, is_mirror)
+		if flag.begins_with("FORA") or flag.begins_with("MIRROR FORA"):
+			fora += 1
+		lines.append("%s (P1) x %s (P2) | %d-%d-%d | %s | %.1fs | %s" % [
+			agg["p1_name"], agg["p2_name"], p1w, p2w, draws,
+			format_rate(p1w, p2w, draws), avg_sec, flag])
+		if not is_mirror:
+			for entry in [[agg["p1_name"], p1w, p2w], [agg["p2_name"], p2w, p1w]]:
+				var t: Dictionary = totals.get(entry[0],
+					{"wins": 0, "losses": 0, "draws": 0})
+				t["wins"] += int(entry[1])
+				t["losses"] += int(entry[2])
+				t["draws"] += draws
+				totals[entry[0]] = t
+	lines.append("--- win rate por personagem (sem mirrors) ---")
+	for nome in totals:
+		var t: Dictionary = totals[nome]
+		var jogos := int(t["wins"]) + int(t["losses"]) + int(t["draws"])
+		lines.append("%s: %s (%dV %dD %dE em %d partidas)" % [
+			nome, format_rate(int(t["wins"]), int(t["losses"]),
+				int(t["draws"])),
+			int(t["wins"]), int(t["losses"]), int(t["draws"]), jogos])
+	lines.append("confrontos sinalizados fora da faixa: %d de %d" % [
+		fora, (result["matchups"] as Array).size()])
+	return "\n".join(lines)
 
 func format_report(result: Dictionary) -> String:
 	var lines: Array[String] = []
