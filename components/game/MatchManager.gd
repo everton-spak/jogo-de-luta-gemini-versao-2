@@ -4,6 +4,7 @@ extends Node
 # Preload explicito: classe nova nao entra no cache global ate reimportar.
 const FrameDataScript := preload("res://components/ui/FrameData.gd")
 const KeyBindingsScript := preload("res://components/input/KeyBindings.gd")
+const BoxAuthoringScript := preload("res://components/ui/BoxAuthoring.gd")
 
 signal phase_changed(new_phase: String)
 signal round_started(round_number: int)
@@ -14,6 +15,7 @@ signal training_mode_changed(enabled: bool)
 signal combo_trials_changed(checklist_text: String, visible: bool)
 signal frame_data_changed(snapshot: Dictionary, visible: bool)
 signal key_bindings_changed(panel_text: String, visible: bool)
+signal box_authoring_changed(panel_text: String, visible: bool)
 
 enum Phase {
 	SELECT,
@@ -96,6 +98,21 @@ var bindings_cursor: int = 0
 var bindings_capturing: bool = false
 var bindings_message: String = ""
 
+# Autoria visual de hitbox/hurtbox no treino (B liga/desliga, ideia do
+# Fxll3n/FightEngine). Congela o jogo, mostra as caixas sobre o sprite do
+# P1 e ajusta o rascunho com teclas; so grava no .tres ao apertar Enter.
+# Esc/B cancela sem gravar. Hurtbox e por postura: mostrada, nao editada.
+var box_authoring_enabled: bool = false
+var _box_states: Array = []
+var _box_index: int = 0
+var _box_frame: int = 0
+var _box_variant: String = "close"
+var _box_draft_offset := Vector2.ZERO
+var _box_draft_size := Vector2.ZERO
+var _box_dirty: bool = false
+var _box_message: String = ""
+var _box_overlay: Node2D = null
+
 var trial_index: int = 0
 var trial_step: int = 0
 var _trials: Array = [] # ComboTrialData do personagem atual do P1
@@ -124,6 +141,9 @@ func _ready() -> void:
 	if not is_inside_tree():
 		return
 	_connect_fighter_signals()
+	_box_overlay = BoxAuthoringScript.new()
+	_box_overlay.z_index = 90
+	get_parent().add_child.call_deferred(_box_overlay)
 	_load_characters()
 	_apply_selected_characters()
 	_enter_select()
@@ -167,6 +187,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Painel de rebinding aberto: captura tudo (tecla ou botao de gamepad).
 	if bindings_open:
 		_handle_bindings_input(event)
+		return
+	if box_authoring_enabled and event is InputEventKey and event.pressed and not event.echo:
+		_handle_box_authoring_input(event as InputEventKey)
 		return
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
@@ -219,6 +242,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		advance_trial(false)
 	elif key == KEY_F11 and training_mode:
 		set_frame_data_enabled(not frame_data_enabled)
+	elif key == KEY_B and training_mode:
+		set_box_authoring_enabled(not box_authoring_enabled)
 	elif key == KEY_F4:
 		ai_enabled = not ai_enabled
 		banner_requested.emit("IA: " + ("LIGADA" if ai_enabled else "DESLIGADA"), "F4 alterna", Color(0.35, 0.9, 1.0), 1.0)
@@ -388,6 +413,8 @@ func set_training_mode(enabled: bool) -> void:
 			phase = Phase.FIGHTING
 			phase_changed.emit("FIGHTING")
 	else:
+		if box_authoring_enabled:
+			set_box_authoring_enabled(false)
 		frame_data_enabled = false
 		_fd_pending.clear()
 		frame_data_changed.emit(frame_data_snapshot(), false)
@@ -778,6 +805,200 @@ func _get_health(f: Fighter) -> HealthComponent:
 	if not f or not is_instance_valid(f):
 		return null
 	return f.get_component("HealthComponent") as HealthComponent
+
+
+# --- Autoria visual de hitbox/hurtbox no treino (B) ---
+
+func set_box_authoring_enabled(enabled: bool) -> void:
+	if enabled and not training_mode:
+		box_authoring_enabled = false
+		box_authoring_changed.emit("", false)
+		return
+	box_authoring_enabled = enabled
+	if enabled:
+		_box_states = _collect_p1_move_states()
+		_box_index = clampi(_box_index, 0, maxi(_box_states.size() - 1, 0))
+		_box_message = ""
+		_load_box_draft()
+		Engine.time_scale = 0.0
+		_freeze_fighter(fighter_p1)
+		_freeze_fighter(fighter_p2)
+		if fighter_p1: fighter_p1.velocity = Vector2.ZERO
+		if fighter_p2: fighter_p2.velocity = Vector2.ZERO
+		_apply_box_preview()
+		banner_requested.emit("AUTORIA DE CAIXAS", "B/Esc cancela | Enter grava no .tres", Color(1.0, 0.45, 0.35), 1.2)
+	else:
+		Engine.time_scale = 1.0
+		_box_dirty = false
+		if _box_overlay:
+			_box_overlay.set_boxes(Rect2(), Rect2(), false)
+		if training_mode:
+			_clear_fighter_override(fighter_p1)
+			_apply_dummy_override()
+	box_authoring_changed.emit(box_authoring_text(), box_authoring_enabled)
+
+func _collect_p1_move_states() -> Array:
+	var states: Array = []
+	var seen := {}
+	if fighter_p1:
+		var all: Array = []
+		_collect_move_states_from(fighter_p1, all)
+		for state in all:
+			var path: String = state.move_data.resource_path
+			if path != "" and not seen.has(path):
+				seen[path] = true
+				states.append(state)
+	states.sort_custom(func(a, b): return a.move_data.resource_path < b.move_data.resource_path)
+	return states
+
+func _box_state():
+	if _box_states.is_empty():
+		return null
+	return _box_states[clampi(_box_index, 0, _box_states.size() - 1)]
+
+func _load_box_draft() -> void:
+	var state = _box_state()
+	_box_dirty = false
+	_box_frame = 0
+	if not state:
+		return
+	if String(state.move_data.anim_close) == "":
+		_box_variant = "hitbox"
+	elif _box_variant not in ["close", "far"]:
+		_box_variant = "close"
+	var fields: Dictionary = BoxAuthoringScript.variant_fields(state.move_data, _box_variant)
+	_box_draft_offset = state.move_data.get(fields["offset"])
+	_box_draft_size = state.move_data.get(fields["size"])
+
+func _box_sprite() -> AnimatedSprite2D:
+	return fighter_p1.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D if fighter_p1 else null
+
+func _box_animation() -> String:
+	var state = _box_state()
+	if not state:
+		return ""
+	return String(BoxAuthoringScript.variant_fields(state.move_data, _box_variant)["animation"])
+
+func _box_frame_count() -> int:
+	var sprite := _box_sprite()
+	var anim := _box_animation()
+	if sprite and sprite.sprite_frames and anim != "" and sprite.sprite_frames.has_animation(anim):
+		return maxi(sprite.sprite_frames.get_frame_count(anim), 1)
+	return 1
+
+func _apply_box_preview() -> void:
+	if not box_authoring_enabled or not fighter_p1:
+		return
+	var sprite := _box_sprite()
+	var anim := _box_animation()
+	if sprite and anim != "" and sprite.sprite_frames and sprite.sprite_frames.has_animation(anim):
+		sprite.animation = anim
+		sprite.frame = clampi(_box_frame, 0, _box_frame_count() - 1)
+		sprite.pause()
+	var facing_comp = fighter_p1.get_component("FacingComponent")
+	var facing := float(facing_comp.current_facing) if facing_comp else 1.0
+	var center := fighter_p1.global_position + Vector2(_box_draft_offset.x * facing, _box_draft_offset.y)
+	var hit := Rect2(center - _box_draft_size * 0.5, _box_draft_size)
+	var hurt := Rect2()
+	var hurt_comp = fighter_p1.get_component("HurtboxComponent")
+	if hurt_comp and hurt_comp.collision_shape and hurt_comp.collision_shape.shape is RectangleShape2D:
+		var hs: Vector2 = hurt_comp.collision_shape.shape.size
+		hurt = Rect2(hurt_comp.collision_shape.global_position - hs * 0.5, hs)
+	if _box_overlay:
+		_box_overlay.set_boxes(hit, hurt, true)
+	box_authoring_changed.emit(box_authoring_text(), true)
+
+func box_authoring_text() -> String:
+	var state = _box_state()
+	if not state:
+		return "AUTORIA DE CAIXAS (B)\nNenhum golpe com .tres no P1"
+	var md = state.move_data
+	var anim := _box_animation()
+	var sprite := _box_sprite()
+	var fps := 0.0
+	if sprite and sprite.sprite_frames and anim != "" and sprite.sprite_frames.has_animation(anim):
+		fps = sprite.sprite_frames.get_animation_speed(anim)
+	var anim_frames := int(round(float(_box_frame_count()) / fps * 60.0)) if fps > 0.0 else 0
+	var lines: Array[String] = []
+	lines.append("AUTORIA DE CAIXAS (B) - %s" % String(state.name))
+	lines.append("%s | variante %s" % [md.resource_path.get_file(), _box_variant])
+	lines.append("anim %s frame %d/%d | startup %d active %d recovery %d (0=anim, ~%df)" % [
+		anim if anim != "" else "-", _box_frame + 1, _box_frame_count(),
+		int(md.startup_frames), int(md.active_frames), int(md.recovery_frames), anim_frames])
+	lines.append("hitbox offset %s tamanho %s%s" % [_box_draft_offset, _box_draft_size,
+		"  *nao gravado" if _box_dirty else ""])
+	lines.append("hurtbox verde: por postura, so visualizacao")
+	if _box_message != "":
+		lines.append(_box_message)
+	lines.append("[ ] golpe | Tab close/far | , . frame")
+	lines.append("setas move | Shift+setas tamanho | R desfaz")
+	lines.append("Enter grava no .tres | Esc/B cancela")
+	return "\n".join(lines)
+
+func _handle_box_authoring_input(event: InputEventKey) -> void:
+	var key := event.physical_keycode
+	var step := 5.0 if event.ctrl_pressed else 1.0
+	match key:
+		KEY_B, KEY_ESCAPE:
+			set_box_authoring_enabled(false)
+			return
+		KEY_BRACKETLEFT:
+			_box_index = wrapi(_box_index - 1, 0, maxi(_box_states.size(), 1))
+			_load_box_draft()
+		KEY_BRACKETRIGHT:
+			_box_index = wrapi(_box_index + 1, 0, maxi(_box_states.size(), 1))
+			_load_box_draft()
+		KEY_TAB:
+			_box_variant = "far" if _box_variant == "close" else "close"
+			_load_box_draft()
+		KEY_COMMA:
+			_box_frame = wrapi(_box_frame - 1, 0, _box_frame_count())
+		KEY_PERIOD:
+			_box_frame = wrapi(_box_frame + 1, 0, _box_frame_count())
+		KEY_R:
+			_load_box_draft()
+			_box_message = "rascunho desfeito"
+		KEY_ENTER, KEY_KP_ENTER:
+			save_box_authoring()
+		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
+			var delta := Vector2.ZERO
+			if key == KEY_LEFT: delta.x = -step
+			elif key == KEY_RIGHT: delta.x = step
+			elif key == KEY_UP: delta.y = -step
+			else: delta.y = step
+			if event.shift_pressed:
+				_box_draft_size = BoxAuthoringScript.adjust_size(_box_draft_size, delta)
+			else:
+				var facing_comp = fighter_p1.get_component("FacingComponent") if fighter_p1 else null
+				var facing := float(facing_comp.current_facing) if facing_comp else 1.0
+				delta.x *= facing
+				_box_draft_offset = BoxAuthoringScript.adjust_offset(_box_draft_offset, delta)
+			_box_dirty = true
+			_box_message = ""
+		_:
+			return
+	_apply_box_preview()
+
+# Grava o rascunho. path_override grava copia em outro caminho (testes),
+# sem tocar no .tres real nem nos valores em memoria.
+func save_box_authoring(path_override: String = "") -> Error:
+	var state = _box_state()
+	if not state:
+		return ERR_INVALID_PARAMETER
+	var err: Error = BoxAuthoringScript.save_draft(state.move_data, _box_variant,
+		_box_draft_offset, _box_draft_size, path_override)
+	if err != OK:
+		_box_message = "erro ao gravar (%d); nada mudou" % err
+		return err
+	if path_override == "":
+		for s in _collect_move_states():
+			if s.move_data.resource_path == state.move_data.resource_path:
+				s.move_data = state.move_data
+				s._apply_move_data()
+		_move_data_hashes[state.move_data.resource_path] = _move_data_file_hash(state.move_data.resource_path)
+		_box_dirty = false
+		_box_message = "gravado em " + state.move_data.resource_path.get_file()
+	return OK
 
 
 # --- Hot-reload de move data (.tres) no modo treino ---

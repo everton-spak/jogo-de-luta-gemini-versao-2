@@ -48,6 +48,8 @@ var _frame_data_panel: PanelContainer
 var _frame_data_label: Label
 var _bindings_panel: PanelContainer
 var _bindings_label: Label
+var _box_panel: PanelContainer
+var _box_label: Label
 var _frame_meter: Control
 var _frame_segments: Array[ColorRect] = []
 var _connected: bool = false
@@ -93,6 +95,7 @@ func _connect_signals() -> void:
 		match_manager.combo_trials_changed.connect(_on_combo_trials_changed)
 		match_manager.frame_data_changed.connect(_on_frame_data_changed)
 		match_manager.key_bindings_changed.connect(_on_key_bindings_changed)
+		match_manager.box_authoring_changed.connect(_on_box_authoring_changed)
 
 	var h1 := fighter_p1.get_component("HealthComponent") as HealthComponent if fighter_p1 else null
 	if h1:
@@ -243,6 +246,12 @@ func _on_key_bindings_changed(panel_text: String, visible_panel: bool) -> void:
 		_bindings_panel.visible = visible_panel
 	if _bindings_label:
 		_bindings_label.text = panel_text
+
+func _on_box_authoring_changed(panel_text: String, visible_panel: bool) -> void:
+	if _box_panel:
+		_box_panel.visible = visible_panel
+	if _box_label:
+		_box_label.text = panel_text
 
 func _on_frame_data_changed(snapshot: Dictionary, visible_panel: bool) -> void:
 	if _frame_data_panel:
@@ -568,6 +577,24 @@ func _build_ui() -> void:
 	_bindings_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_bindings_panel.add_child(_bindings_label)
 	root.add_child(_bindings_panel)
+
+	# --- AUTORIA DE CAIXAS (treino, B) ---
+	_box_panel = PanelContainer.new()
+	_box_panel.position = Vector2(1160, 150)
+	_box_panel.size = Vector2(700, 330)
+	_box_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box_panel.visible = false
+	var xs := StyleBoxFlat.new()
+	xs.bg_color = Color(0.06, 0.05, 0.08, 0.9)
+	xs.border_color = Color(1.0, 0.35, 0.3, 0.95)
+	xs.set_border_width_all(2)
+	xs.set_corner_radius_all(10)
+	xs.set_content_margin_all(18)
+	_box_panel.add_theme_stylebox_override("panel", xs)
+	_box_label = _make_label("", 21, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	_box_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_box_panel.add_child(_box_label)
+	root.add_child(_box_panel)
 
 func _make_label(txt: String, font_size: int, col: Color, align: HorizontalAlignment) -> Label:
 	var lbl := Label.new()
