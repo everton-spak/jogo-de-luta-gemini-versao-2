@@ -65,6 +65,8 @@ func _physics_process(delta: float) -> void:
 
 func _on_hit_area_entered(area: Area2D) -> void:
 	if _dead: return
+	if StrikeResolver.should_suppress_entry(_hit_area, area):
+		return # par ja sobreposto no snapshot restaurado (etapa 3)
 	var node = area.get_parent()
 	# Fireball Clash entre projéteis de lutadores diferentes
 	if node is HadoukenProjectile and node != self:

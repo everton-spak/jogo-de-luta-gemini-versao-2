@@ -36,6 +36,35 @@ extends RefCounted
 static var _queue: Array = []
 static var _scheduled: bool = false
 
+# Supressao de area_entered duplicado na restauracao de snapshot
+# (determinismo etapa 3, ver StateSnapshot): par de Area2D que ja
+# estava sobreposto no snapshot, mas nao estava antes de
+# restaurar, geraria um area_entered novo na fisica e a hurtbox
+# enfileiraria o mesmo golpe duas vezes. O StateSnapshot registra
+# os pares aqui; a supressao vale pros callbacks dos dois lados
+# do par (hitbox e hurtbox recebem o mesmo area_entered) e expira
+# em poucos frames. Fora de restauracao o mapa fica vazio.
+static var _suppress_entries: Dictionary = {}
+
+static func suppress_restore_entry(area_a: Area2D, area_b: Area2D,
+		expiry_frame: int) -> void:
+	_suppress_entries["%d|%d" % [area_a.get_instance_id(),
+		area_b.get_instance_id()]] = expiry_frame
+
+static func clear_suppressed_entries() -> void:
+	_suppress_entries.clear()
+
+static func should_suppress_entry(area_a: Area2D, area_b: Area2D) -> bool:
+	if area_a == null or area_b == null or _suppress_entries.is_empty():
+		return false
+	var now := Engine.get_physics_frames()
+	for key in ["%d|%d" % [area_a.get_instance_id(), area_b.get_instance_id()],
+			"%d|%d" % [area_b.get_instance_id(), area_a.get_instance_id()]]:
+		if _suppress_entries.has(key) \
+				and now <= int(_suppress_entries[key]):
+			return true
+	return false
+
 static func enqueue(entry: Dictionary) -> void:
 	_queue.append(entry)
 	if not _scheduled:

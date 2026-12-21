@@ -42,6 +42,8 @@ func _resolve_target_box(area: Area2D) -> Component:
 	return null
 
 func _on_area_entered(area: Area2D) -> void:
+	if StrikeResolver.should_suppress_entry(area_2d, area):
+		return # par ja sobreposto no snapshot restaurado (etapa 3)
 	var target_box = _resolve_target_box(area)
 	if target_box == null:
 		return

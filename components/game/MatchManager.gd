@@ -121,6 +121,15 @@ var _trial_elapsed: float = 0.0
 var _timer_accum: float = 99.0
 var _last_displayed_sec: int = 99
 var _sequence_token: int = 0
+# Sequencias temporizadas (intro, pausa do K.O., revive do treino)
+# como contadores explicitos (determinismo etapa 3): antes eram
+# corrotinas com await, cujo estado nao da pra fotografar num
+# snapshot. Cada entrada: {kind, frames_left, token, ...dados}.
+# _tick_sequences roda no sinal physics_frame, o ponto em que a
+# corrotina antiga retomava do await. Bump no
+# _sequence_token cancela as pendentes, como antes.
+var _pending_sequences: Array = []
+var _ticking_sequences: bool = false
 var _ko_pending: bool = false
 var _p1_regen_cooldown: float = 0.0
 var _p2_regen_cooldown: float = 0.0
@@ -134,6 +143,12 @@ var _move_data_hashes: Dictionary = {}
 var _hot_reload_accum: float = 0.0
 
 func _ready() -> void:
+	# Sequencias tickam no sinal physics_frame: e o ponto em que a
+	# corrotina antiga retomava do await (antes do _physics_process
+	# dos lutadores naquele tick). Tickar no fim do _physics_process
+	# do MatchManager atrasava o reset do round em relacao aos
+	# lutadores e divergiu uma partida do mirror do Zoner.
+	get_tree().physics_frame.connect(_tick_sequences)
 	KeyBindingsScript.load_bindings()
 	_resolve_fighters()
 	await get_tree().physics_frame
@@ -443,7 +458,6 @@ func start_new_match() -> void:
 
 func _begin_round() -> void:
 	_sequence_token += 1
-	var my_token := _sequence_token
 	_ko_pending = false
 	Engine.time_scale = 1.0
 
@@ -465,21 +479,81 @@ func _begin_round() -> void:
 		return
 
 	banner_requested.emit("ROUND %d" % current_round, "GET READY!", Color(1.0, 0.85, 0.25), 0.7)
-	await _wait_frames(42) # 0.7s em frames de simulacao
-	if not is_inside_tree() or _sequence_token != my_token:
-		return
+	# chained: intro agendada de dentro do _tick_sequences (round_over
+	# vencido no sinal). Ver _schedule_sequence/_finish_intro.
+	_schedule_sequence("intro", 42, {"chained": _ticking_sequences})
 
+func _finish_intro(seq: Dictionary = {}) -> void:
 	banner_requested.emit("FIGHT!", "", Color(1.0, 0.35, 0.2), 0.55)
 	phase = Phase.FIGHTING
 	phase_changed.emit("FIGHTING")
+	if bool(seq.get("chained", false)):
+		# Intro encadeada: na corrotina antiga o timer ja tinha
+		# decrementado 1 tick quando a fase FIGHTING era lida;
+		# consome esse tick aqui pra nao atrasar o timer do round.
+		_timer_accum = maxf(0.0, _timer_accum - get_physics_process_delta_time())
+		var sec: int = ceili(_timer_accum)
+		if sec != _last_displayed_sec:
+			_last_displayed_sec = sec
+			timer_changed.emit(_last_displayed_sec, false)
 
-# Espera contada em frames de fisica (determinismo etapa 1):
-# transicoes de round/intro nao dependem mais de timer de parede.
-func _wait_frames(frames: int) -> void:
-	for i in frames:
-		if not is_inside_tree():
-			return
-		await get_tree().physics_frame
+# Agenda uma sequencia contada em frames de fisica (etapa 1: sem
+# timer de parede; etapa 3: contador explicito, capturavel no
+# snapshot). frames = espera da corrotina antiga (N sinais
+# physics_frame). O contador decrementa no sinal, antes do
+# _physics_process dos lutadores, como o resume do await.
+# Equivalencia medida: partida seed 12345 (8.939 frames, mesmo
+# vencedor/HP) e mirror do Zoner seed 312657 identicos ao codigo
+# antigo, exceto o hash lido no tick em que o novo round comeca
+# (ja mostra a intro; a corrotina comecava o round depois da
+# leitura daquele tick) -- 2 registros por partida de 3 rounds.
+func _schedule_sequence(kind: String, frames: int, data: Dictionary = {}) -> void:
+	var decrements := frames
+	if kind == "intro" and bool(data.get("chained", false)):
+		# Agendada no sinal em que o round_over venceu: a corrotina
+		# antiga so recebia os sinais seguintes, mas o contador ja
+		# esta conectado -- +1 pra cair no mesmo tick.
+		decrements = frames + 1
+	var seq := {
+		"kind": kind,
+		"frames_left": decrements,
+		"token": _sequence_token,
+	}
+	for key in data:
+		seq[key] = data[key]
+	_pending_sequences.append(seq)
+
+# Avanca as sequencias pendentes 1 tick, no sinal physics_frame:
+# mesmo ponto em que a corrotina antiga retomava do await.
+func _tick_sequences() -> void:
+	if _pending_sequences.is_empty():
+		return
+	var restantes: Array = []
+	var vencidas: Array = []
+	for seq in _pending_sequences:
+		if int(seq.get("token", -1)) != _sequence_token:
+			continue # cancelada por bump de token (F8, novo round...)
+		seq["frames_left"] = int(seq["frames_left"]) - 1
+		if int(seq["frames_left"]) <= 0:
+			vencidas.append(seq)
+		else:
+			restantes.append(seq)
+	_pending_sequences = restantes
+	_ticking_sequences = true
+	for seq in vencidas:
+		# Uma vencida pode bumpar o token (ex.: round_over -> novo
+		# round) e cancelar as demais vencidas do mesmo tick.
+		if int(seq.get("token", -1)) != _sequence_token:
+			continue
+		match String(seq.get("kind", "")):
+			"intro":
+				_finish_intro(seq)
+			"round_over":
+				_advance_round_over(seq)
+			"revive":
+				if training_mode:
+					_heal_and_revive(fighter_p1 if String(seq.get("fighter", "")) == "p1" else fighter_p2)
+	_ticking_sequences = false
 
 func _physics_process(delta: float) -> void:
 	if training_mode:
@@ -631,11 +705,8 @@ func _on_fighter_died(_loser: Fighter) -> void:
 	call_deferred("_resolve_ko_round_end")
 
 func _schedule_training_revive(f: Fighter) -> void:
-	var my_token := _sequence_token
-	await _wait_frames(72) # 1.2s em frames de simulacao
-	if not is_inside_tree() or _sequence_token != my_token or not training_mode:
-		return
-	_heal_and_revive(f)
+	_schedule_sequence("revive", 72, # 1.2s em frames de simulacao
+		{"fighter": "p1" if f == fighter_p1 else "p2"})
 
 func _heal_and_revive(f: Fighter) -> void:
 	if not f or not is_instance_valid(f):
@@ -700,7 +771,6 @@ func _on_time_over() -> void:
 
 func _enter_round_over(title: String, sub: String, use_slowmo: bool) -> void:
 	_sequence_token += 1
-	var my_token := _sequence_token
 	_ko_pending = false
 	phase = Phase.ROUND_OVER
 	phase_changed.emit("ROUND_OVER")
@@ -712,15 +782,15 @@ func _enter_round_over(title: String, sub: String, use_slowmo: bool) -> void:
 	# escalava o delta da fisica e mudava o estado da luta conforme
 	# o relogio real. A pausa do K.O. continua, contada em frames
 	# de simulacao (36 + 96 = os mesmos 0.6s + 1.6s de antes).
-	if use_slowmo:
-		await _wait_frames(36)
-		if not is_inside_tree() or _sequence_token != my_token:
-			return
+	_schedule_sequence("round_over", 36 if use_slowmo else 96,
+		{"stage": 0 if use_slowmo else 1,
+		"match_point": p1_wins >= rounds_to_win or p2_wins >= rounds_to_win})
 
-	await _wait_frames(96)
-	if not is_inside_tree() or _sequence_token != my_token:
+func _advance_round_over(seq: Dictionary) -> void:
+	if int(seq.get("stage", 1)) == 0:
+		_schedule_sequence("round_over", 96,
+			{"stage": 1, "match_point": bool(seq.get("match_point", false))})
 		return
-
 	if p1_wins >= rounds_to_win or p2_wins >= rounds_to_win:
 		phase = Phase.MATCH_OVER
 		phase_changed.emit("MATCH_OVER")

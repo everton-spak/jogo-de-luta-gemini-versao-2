@@ -35,6 +35,8 @@ func _resolve_hurtbox(area: Area2D) -> HurtboxComponent:
 	return null
 
 func _on_area_entered(area: Area2D) -> void:
+	if StrikeResolver.should_suppress_entry(area_2d, area):
+		return # par ja sobreposto no snapshot restaurado (etapa 3)
 	var box := _resolve_hurtbox(area)
 	
 	# Deteta se quem entrou na nossa área foi a Hurtbox de OUTRO lutador

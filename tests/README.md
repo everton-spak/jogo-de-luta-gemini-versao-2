@@ -134,3 +134,19 @@ limite de special-cancels), anti-loop de golpes ja usados na
 sequencia fora do self-cancel permitido e reset ao voltar ao neutro.
 Rode com
 `godot --headless --path . --script res://tests/test_cancel_por_resultado.gd`.
+
+## Snapshot e restauracao (determinismo etapa 3)
+
+`test_snapshot.gd` (36 checagens): snapshot do estado completo da
+luta (`components/game/StateSnapshot.gd`, Dictionary serializavel)
+e restauracao repetida do mesmo snapshot. Prova central: partida
+IA x IA seed 12345, snapshot no frame 300, continua ate 600; restaura
+o frame 300 e re-simula com a IA viva (estado/RNG da IA restaurados,
+nao inputs gravados) ate 600 com hash identico frame a frame, duas
+vezes (a segunda de copia serializada via `var_to_bytes`), sem mutar
+o snapshot. Cenarios forcados: snapshot durante a intro e durante o
+revive do treino (sequencias do MatchManager como contadores, nao
+corrotinas), golpe de projetil em recovery com projetil vivo que
+acerta na continuacao, durante hitstop e durante pausa de carga com
+o botao segurado. Rode com `--fixed-fps` pra simular rapido:
+`godot --headless --fixed-fps 60 --path . --script res://tests/test_snapshot.gd`.

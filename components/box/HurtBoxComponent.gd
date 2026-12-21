@@ -24,6 +24,8 @@ func _on_initialized() -> void:
 		area_2d.area_entered.connect(_on_area_entered)
 
 func _on_area_entered(area: Area2D) -> void:
+	if StrikeResolver.should_suppress_entry(area_2d, area):
+		return # par ja sobreposto no snapshot restaurado (etapa 3)
 	var hb := _resolve_hitbox(area)
 	if hb == null or hb.is_throw:
 		return
