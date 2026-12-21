@@ -36,7 +36,7 @@ func _init() -> void:
 	check(guard != null, "GuardMeterComponent existe")
 	var broke := false
 	for i in 40:
-		guard._last_block_ms = 0
+		guard._last_block_ms = SimClock.now_msec() - 100000
 		if guard.consume_from_block("mid"):
 			broke = true; break
 	check(broke, "guard quebra apos blocks repetidos")
@@ -48,7 +48,7 @@ func _init() -> void:
 	check(stun != null, "StunSystemComponent existe")
 	var dizzy := false
 	for i in 60:
-		stun._last_hit_ms = 0
+		stun._last_hit_ms = SimClock.now_msec() - 100000
 		if stun.add_from_hit("high"):
 			dizzy = true; break
 	check(dizzy, "stun enche e dispara dizzy")
@@ -57,6 +57,7 @@ func _init() -> void:
 
 	# IA: decide por distancia
 	var ai = AIInputComponent.new()
+	ai.set_seed(12345) # determinismo: sem seed o teste era flake
 	ai.special_chance = 0.0
 	var d_far = ai.decide(900.0, -1.0, false)
 	check(d_far["direction"].x == -1.0, "IA longe aproxima")
@@ -66,6 +67,8 @@ func _init() -> void:
 	var d_block = ai.decide(200.0, -1.0, true)
 	check(d_block["direction"].x == 1.0, "IA bloqueia segurando pra tras")
 	ai.special_chance = 1.0
+	ai.advance_chance = 0.0 # sem dash de avanco preemptando o especial
+	ai.ai_retreat_tendency = 1.0 # special_chance efetivo > 1: sempre enfileira
 	ai.decide(900.0, -1.0, false)
 	check(not ai._motion_queue.is_empty(), "IA longe enfileira motion 236")
 

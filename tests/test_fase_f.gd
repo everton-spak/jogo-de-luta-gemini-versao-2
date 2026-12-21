@@ -6,7 +6,7 @@ var falhas := 0
 var total := 0
 func _add_aged(buf, action: String) -> void:
 	buf.history._add_to_buffer(action)
-	buf.history._buffer[-1]["timestamp"] = Time.get_ticks_msec() - 100
+	buf.history._buffer[-1]["timestamp"] = SimClock.now_msec() - 100
 
 func check(cond: bool, nome: String) -> void:
 	total += 1
@@ -113,6 +113,7 @@ func _init() -> void:
 
 	# --- Dificuldade da IA ---
 	var ai = AIInputComponent.new()
+	ai.set_seed(12345) # determinismo: sem seed o teste era flake
 	ai.apply_level(1)
 	check(ai.decision_interval_frames == 18 and ai.block_chance == 0.6 and ai.aggression == 1.0, "IA Normal = numeros de antes")
 	ai.apply_level(0)
@@ -122,6 +123,7 @@ func _init() -> void:
 	check(ai.block_chance > 0.6 and ai.special_chance > 0.35, "IA Dificil bloqueia e solta especial mais")
 	ai.character_id = "zoner"
 	ai.special_chance = 1.0
+	ai.advance_chance = 0.0 # sem dash de avanco preemptando o especial
 	ai.decide(900.0, -1.0, false)
 	check(ai._motion_queue.size() > 40, "IA zoner enfileira charge do blast")
 

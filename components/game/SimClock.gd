@@ -1,24 +1,35 @@
 class_name SimClock
 extends RefCounted
 
-# Relogio virtual opcional para simulacao headless (harness de
-# balanceamento IA x IA e fuzz de inputs, ideia do Iron Verdict).
+# Relogio da simulacao em frames (determinismo etapa 1, ideia do
+# DARKLINGS aprovada pelo Everton em 2026-12-21).
 #
-# No jogo normal ele fica desligado e now_msec() le o relogio real,
-# exatamente como Time.get_ticks_msec() fazia: nenhum comportamento
-# muda. No harness, o relogio virtual e ligado e avancado 1/60s por
-# frame de fisica, entao as janelas em milissegundos do input (delay
-# de normal, motion, charge grace, regen de guard/stun) enxergam o
-# tempo do jogo mesmo rodando com --fixed-fps muito mais rapido que
-# o tempo real. Isso torna a simulacao reproduzivel com seed fixa.
+# No jogo normal, now_msec() deriva do contador de frames de fisica
+# da engine (60 ticks/s): milissegundos = frame * 1000/60, sem ler o
+# relogio de parede. As janelas em milissegundos do input (motion,
+# charge, debounce, regen de guard/stun) mantem as mesmas duracoes,
+# mas agora contam tempo de simulacao: monitor de 144Hz, queda de
+# frame ou maquina lenta nao mudam o resultado, e inputs gravados
+# de uma partida real reproduzem na re-simulacao.
+#
+# No harness headless, o relogio virtual continua existindo: ligado
+# com enable_virtual() e avancado 1/60s por frame pela ferramenta,
+# pra mesma seed reproduzir a mesma partida rodando --fixed-fps.
+
+const TICKS_PER_SEC := 60.0
 
 static var _virtual_enabled: bool = false
 static var _virtual_msec: float = 0.0
 
+static func frame() -> int:
+	if _virtual_enabled:
+		return int(_virtual_msec * TICKS_PER_SEC / 1000.0)
+	return Engine.get_physics_frames()
+
 static func now_msec() -> int:
 	if _virtual_enabled:
 		return int(_virtual_msec)
-	return Time.get_ticks_msec()
+	return int(Engine.get_physics_frames() * 1000.0 / TICKS_PER_SEC)
 
 static func enable_virtual(start_msec: int = 0) -> void:
 	_virtual_enabled = true

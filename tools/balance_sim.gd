@@ -19,11 +19,20 @@ extends Node
 # todos contra todos dos dois lados, mirrors incluidos, com tabela
 # sinalizando confrontos fora da faixa de equilibrio de 45-55%.
 #
+# Replay deterministico (etapa 0, ideia do DARKLINGS aprovada em
+# 2026-12-21): run_match com record=true grava os inputs aplicados
+# e o hash de estado (StateHash) de cada frame; run_replay
+# re-simula so dos inputs gravados e devolve os hashes pra conferir
+# frame a frame. Sem IA no replay: se o hash divergir, vazou
+# determinismo em algum lugar.
+#
 # Relatorio com intervalo de confianca de Wilson 95% e fingerprint
 # da medicao (ideia do STICKBLADE ARENA, aprovada em 2026-12-18):
 # win rate sem tamanho de amostra engana, e somar medicoes de
 # versoes diferentes do balanceamento contamina a decisao.
 
+# Preload explicito: classe nova nao entra no cache global ate reimportar.
+const StateHashScript := preload("res://components/game/StateHash.gd")
 const FRAME_SEC := 1.0 / 60.0
 const BUTTONS := ["punch_light", "punch_heavy", "kick_light", "kick_heavy"]
 const DIRECTIONS := [
@@ -200,7 +209,7 @@ func _set_override(fighter: Fighter, direction: Vector2, action: String,
 	if action != "":
 		inp.override_just_pressed = action
 
-func _tick_ai_for(ai: AIInputComponent, fighter: Fighter, target: Fighter) -> void:
+func _tick_ai_for(ai: AIInputComponent, fighter: Fighter, target: Fighter) -> Dictionary:
 	var dist := absf(fighter.global_position.x - target.global_position.x)
 	var facing := signf(target.global_position.x - fighter.global_position.x)
 	if facing == 0.0:
@@ -215,11 +224,14 @@ func _tick_ai_for(ai: AIInputComponent, fighter: Fighter, target: Fighter) -> vo
 		AIInputComponent.context_for(fighter, target))
 	_set_override(fighter, d["direction"], String(d["action"]),
 		d.get("actions", []))
+	return {"dir": d["direction"], "action": String(d["action"]),
+		"actions": (d.get("actions", []) as Array).duplicate()}
 
 # Uma partida CPU x CPU. Retorna vencedor (0 empate, 1 P1, 2 P2),
 # rounds jogados, frames de luta e HP final dos dois.
 func run_match(p1_index: int, p2_index: int, seed_value: int,
-		level: int = 2, rounds_to_win: int = 2) -> Dictionary:
+		level: int = 2, rounds_to_win: int = 2,
+		record: bool = false) -> Dictionary:
 	if mm.training_mode:
 		mm.set_training_mode(false)
 		await wait_frames(2)
@@ -252,17 +264,26 @@ func run_match(p1_index: int, p2_index: int, seed_value: int,
 	var fight_frames := 0
 	var total_frames := 0
 	var max_total := rounds_to_win * 60 * 140
+	var recorded_inputs: Array = []
+	var recorded_hashes: Array = []
+	var recorded_snapshots: Array = []
 	while mm.phase != mm.Phase.MATCH_OVER and total_frames < max_total:
+		var frame_inputs := {"p1": _zero_input(), "p2": _zero_input()}
 		if mm.phase == mm.Phase.FIGHTING:
-			_tick_ai_for(ai1, p1, p2)
-			_tick_ai_for(ai2, p2, p1)
+			frame_inputs["p1"] = _tick_ai_for(ai1, p1, p2)
+			frame_inputs["p2"] = _tick_ai_for(ai2, p2, p1)
 			fight_frames += 1
 		else:
 			_set_override(p1, Vector2.ZERO, "")
 			_set_override(p2, Vector2.ZERO, "")
+		if record:
+			recorded_inputs.append(frame_inputs)
 		await get_tree().physics_frame
 		SimClock.advance(FRAME_SEC)
 		total_frames += 1
+		if record:
+			recorded_snapshots.append(StateHashScript.snapshot_string(mm))
+			recorded_hashes.append(StateHashScript.snapshot_hash(mm))
 
 	var hp1 := _health(p1)
 	var hp2 := _health(p2)
@@ -275,7 +296,7 @@ func run_match(p1_index: int, p2_index: int, seed_value: int,
 		winner = 1
 	elif hp2 > hp1:
 		winner = 2
-	return {
+	var resultado := {
 		"winner": winner,
 		"p1_wins": mm.p1_wins,
 		"p2_wins": mm.p2_wins,
@@ -286,6 +307,59 @@ func run_match(p1_index: int, p2_index: int, seed_value: int,
 		"hp2": hp2,
 		"timed_out": mm.phase != mm.Phase.MATCH_OVER,
 	}
+	if record:
+		resultado["inputs"] = recorded_inputs
+		resultado["hashes"] = recorded_hashes
+		resultado["snapshots"] = recorded_snapshots
+	return resultado
+
+static func _zero_input() -> Dictionary:
+	return {"dir": Vector2.ZERO, "action": "", "actions": []}
+
+# Re-simula uma partida gravada aplicando so os inputs, frame a
+# frame, do mesmo estado inicial de run_match. mirror_hash=true
+# devolve o hash espelhado (pra comparar lados trocados).
+func run_replay(p1_index: int, p2_index: int, inputs: Array,
+		rounds_to_win: int = 2, mirror_hash: bool = false) -> Dictionary:
+	if mm.training_mode:
+		mm.set_training_mode(false)
+		await wait_frames(2)
+	_apply_characters(p1_index, p2_index)
+	mm.rounds_to_win = rounds_to_win
+	if mm.phase == mm.Phase.SELECT:
+		mm.confirm_selection()
+	else:
+		mm.start_new_match()
+	_apply_characters(p1_index, p2_index)
+	_reset_input_state(p1)
+	_reset_input_state(p2)
+	SimClock.enable_virtual(0)
+	var hashes: Array = []
+	var snapshots: Array = []
+	for frame in inputs:
+		for lado in ["p1", "p2"]:
+			var fighter: Fighter = p1 if lado == "p1" else p2
+			var inp: Dictionary = frame[lado]
+			_set_override(fighter, inp["dir"], String(inp["action"]),
+				inp["actions"])
+		await get_tree().physics_frame
+		SimClock.advance(FRAME_SEC)
+		snapshots.append(StateHashScript.snapshot_string(mm, mirror_hash))
+		hashes.append(StateHashScript.snapshot_hash(mm, mirror_hash))
+	var hp1 := _health(p1)
+	var hp2 := _health(p2)
+	var winner := 0
+	if mm.p1_wins > mm.p2_wins:
+		winner = 1
+	elif mm.p2_wins > mm.p1_wins:
+		winner = 2
+	elif hp1 > hp2:
+		winner = 1
+	elif hp2 > hp1:
+		winner = 2
+	return {"winner": winner, "hashes": hashes, "snapshots": snapshots,
+		"p1_wins": mm.p1_wins, "p2_wins": mm.p2_wins,
+		"hp1": hp1, "hp2": hp2}
 
 func _reset_input_state(fighter: Fighter) -> void:
 	# Estado que vaza entre partidas e quebra a reprodutibilidade

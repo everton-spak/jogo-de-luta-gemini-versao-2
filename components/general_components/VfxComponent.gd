@@ -22,6 +22,11 @@ const COLORS := {
 @export var ghost_z_offset: int = -1
 
 # Cacheado em _on_initialized via fighter.
+# RNG cosmetico proprio (determinismo etapa 1): spark nao consome
+# o RNG global nem entra no hash de estado.
+var _cosmetic_rng := RandomNumberGenerator.new()
+
+# Cacheado em _on_initialized via fighter.
 var sprite: AnimatedSprite2D
 
 # Tween dedicado pro flash e pro pulse de carga — matados antes de iniciar outro pra evitar sobreposição.
@@ -123,7 +128,7 @@ func spawn_block_spark(contact_point: Vector2) -> void:
 func _spawn_procedural_hit_spark(scene_root: Node, contact_point: Vector2, is_heavy: bool) -> void:
 	var root := Node2D.new()
 	root.global_position = contact_point
-	root.rotation = randf_range(0.0, TAU)
+	root.rotation = _cosmetic_rng.randf_range(0.0, TAU)
 	root.z_index = 20
 
 	var star := Polygon2D.new()

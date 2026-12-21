@@ -53,7 +53,9 @@ func launch(dir: float, speed: float, attacker: Node, dmg: int, hitstun: float, 
 	_anim.rotation = atan2(speed_y, _speed * dir)
 	_anim.play("fireball")
 
-func _process(delta: float) -> void:
+# Tick de fisica (determinismo etapa 1): no render, delta variavel
+# fazia o projetil andar diferente conforme o monitor/frame rate.
+func _physics_process(delta: float) -> void:
 	if _dead or not _active: return
 	position.x += _direction * _speed * delta
 	position.y += _speed_y * delta

@@ -15,12 +15,11 @@ func check(cond: bool, nome: String) -> void:
 	if not cond: falhas += 1
 
 func _init() -> void:
-	# --- SimClock: desligado = relogio real; ligado = avanca exato ---
+	# --- SimClock: desligado = contador de frames; ligado = exato ---
 	SimClock.disable_virtual()
-	var antes := Time.get_ticks_msec()
-	var relogio := SimClock.now_msec()
-	check(relogio >= antes and relogio <= Time.get_ticks_msec(),
-		"SimClock desligado le o relogio real")
+	var esperado := int(Engine.get_physics_frames() * 1000.0 / 60.0)
+	check(absi(SimClock.now_msec() - esperado) <= 17,
+		"SimClock desligado deriva dos frames de fisica, sem parede")
 	SimClock.enable_virtual(1000)
 	SimClock.advance(0.5)
 	SimClock.advance(0.25)

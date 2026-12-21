@@ -25,6 +25,7 @@ func frames_ate_bloquear(ai: AIInputComponent) -> int:
 func _init() -> void:
 	# --- decide(): projétil no alcance vira block, fora não ---
 	var ai = AIInputComponent.new()
+	ai.set_seed(12345) # determinismo: sem seed o teste era flake
 	ai.apply_level(2)
 	ai.block_chance = 1.0
 	ai.jump_over_chance = 0.0 # isola o block (pulo tem teste proprio)
@@ -38,6 +39,7 @@ func _init() -> void:
 
 	# --- tick(): atraso de reação por nível (chance forçada a 1) ---
 	var ai_hard = AIInputComponent.new()
+	ai_hard.set_seed(12345) # determinismo: sem seed o teste era flake
 	ai_hard.apply_level(2)
 	ai_hard.block_chance = 1.0
 	ai_hard.jump_over_chance = 0.0
@@ -47,6 +49,7 @@ func _init() -> void:
 		"IA Dificil bloqueia projetil de longe rapido (%d frames)" % f_hard)
 
 	var ai_normal = AIInputComponent.new()
+	ai_normal.set_seed(12345) # determinismo: sem seed o teste era flake
 	ai_normal.apply_level(1)
 	ai_normal.block_chance = 1.0
 	ai_normal.jump_over_chance = 0.0
@@ -56,6 +59,7 @@ func _init() -> void:
 		"IA Normal reage mais devagar que a Dificil (%d frames)" % f_normal)
 
 	var ai_easy = AIInputComponent.new()
+	ai_easy.set_seed(12345) # determinismo: sem seed o teste era flake
 	ai_easy.apply_level(0)
 	ai_easy.block_chance = 1.0
 	ai_easy.jump_over_chance = 0.0
@@ -66,6 +70,7 @@ func _init() -> void:
 
 	# --- Chance zero: não bloqueia, continua aproximando ---
 	var ai_sem_chance = AIInputComponent.new()
+	ai_sem_chance.set_seed(12345) # determinismo: sem seed o teste era flake
 	ai_sem_chance.apply_level(2)
 	ai_sem_chance.block_chance = 0.0
 	ai_sem_chance.special_chance = 0.0
@@ -74,6 +79,7 @@ func _init() -> void:
 
 	# --- Segura o block enquanto a ameaça dura e retoma depois ---
 	var ai_segura = AIInputComponent.new()
+	ai_segura.set_seed(12345) # determinismo: sem seed o teste era flake
 	ai_segura.apply_level(2)
 	ai_segura.block_chance = 1.0
 	ai_segura.jump_over_chance = 0.0

@@ -465,7 +465,7 @@ func _begin_round() -> void:
 		return
 
 	banner_requested.emit("ROUND %d" % current_round, "GET READY!", Color(1.0, 0.85, 0.25), 0.7)
-	await get_tree().create_timer(0.7, true, false, true).timeout
+	await _wait_frames(42) # 0.7s em frames de simulacao
 	if not is_inside_tree() or _sequence_token != my_token:
 		return
 
@@ -473,7 +473,15 @@ func _begin_round() -> void:
 	phase = Phase.FIGHTING
 	phase_changed.emit("FIGHTING")
 
-func _physics_process(_delta: float) -> void:
+# Espera contada em frames de fisica (determinismo etapa 1):
+# transicoes de round/intro nao dependem mais de timer de parede.
+func _wait_frames(frames: int) -> void:
+	for i in frames:
+		if not is_inside_tree():
+			return
+		await get_tree().physics_frame
+
+func _physics_process(delta: float) -> void:
 	if training_mode:
 		_tick_frame_data()
 	if training_mode and dummy_recording:
@@ -484,6 +492,7 @@ func _physics_process(_delta: float) -> void:
 		_apply_dummy_override()
 	elif ai_enabled and phase == Phase.FIGHTING:
 		_tick_ai()
+	_tick_match(delta)
 
 func _opponent_input() -> Component:
 	return fighter_p2.get_component("InputComponent") if fighter_p2 else null
@@ -549,7 +558,9 @@ func _tick_ai() -> void:
 	if d["action"] != "":
 		inp.override_just_pressed = d["action"]
 
-func _process(delta: float) -> void:
+# Timer do round, regen/hot-reload/trials do treino: tudo no tick
+# de fisica (determinismo etapa 1), nao no delta variavel do render.
+func _tick_match(delta: float) -> void:
 	if phase != Phase.FIGHTING:
 		return
 
@@ -621,7 +632,7 @@ func _on_fighter_died(_loser: Fighter) -> void:
 
 func _schedule_training_revive(f: Fighter) -> void:
 	var my_token := _sequence_token
-	await get_tree().create_timer(1.2, true, false, true).timeout
+	await _wait_frames(72) # 1.2s em frames de simulacao
 	if not is_inside_tree() or _sequence_token != my_token or not training_mode:
 		return
 	_heal_and_revive(f)
@@ -697,15 +708,16 @@ func _enter_round_over(title: String, sub: String, use_slowmo: bool) -> void:
 
 	banner_requested.emit(title, sub, Color(1.0, 0.28, 0.22), 1.8)
 
+	# Determinismo etapa 1: sem slow-mo via Engine.time_scale, que
+	# escalava o delta da fisica e mudava o estado da luta conforme
+	# o relogio real. A pausa do K.O. continua, contada em frames
+	# de simulacao (36 + 96 = os mesmos 0.6s + 1.6s de antes).
 	if use_slowmo:
-		Engine.time_scale = 0.25
-		await get_tree().create_timer(0.6, true, false, true).timeout
+		await _wait_frames(36)
 		if not is_inside_tree() or _sequence_token != my_token:
-			Engine.time_scale = 1.0
 			return
-		Engine.time_scale = 1.0
 
-	await get_tree().create_timer(1.6, true, false, true).timeout
+	await _wait_frames(96)
 	if not is_inside_tree() or _sequence_token != my_token:
 		return
 
