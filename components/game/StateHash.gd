@@ -12,10 +12,11 @@ extends RefCounted
 # estado ativo da FSM + frames nele, tags, flags de air dash/wall
 # cling e projeteis vivos (dono, posicao, velocidade, golpe).
 # Fora: cosmetico (camera, VFX, HUD, sprite) e relogio absoluto.
-# Floats quantizados em centesimos de pixel: espelhar x=550 pra
-# x=1370 muda a precisao do float na terceira casa, entao milesimo
-# acusaria divergencia falsa entre lados trocados. Centesimo ainda
-# pega qualquer divergencia real de simulacao.
+# Floats quantizados em centesimos de pixel. Desde a etapa 4 a
+# posicao/velocidade sao ponto fixo exato (espelho fecha frame a
+# frame, ver test_fisica_fixa); a quantizacao fica pelas barras e
+# pelo timer, que seguem float, e ainda pega qualquer divergencia
+# real de simulacao.
 
 const ARENA_CENTER_X := 960.0
 
@@ -102,10 +103,8 @@ static func snapshot_hash(mm: MatchManager, mirror: bool = false) -> String:
 	ctx.update(snapshot_string(mm, mirror).to_utf8_buffer())
 	return ctx.finish().hex_encode().substr(0, 16)
 
-# Comparacao com tolerancia entre dois snapshots: lados trocados
-# percorrem floats espelhados (x=550 vs x=1370) e diferem ~0.001px
-# por representacao, o que pode virar a casa quantizada e mudar o
-# hash sem divergencia real. Tokens nao numericos precisam ser
+# Comparacao com tolerancia entre dois snapshots (diagnostico de
+# divergencia): tokens nao numericos precisam ser
 # identicos; numericos, dentro de eps. Retorna a maior diferenca
 # numerica, ou -1.0 se a estrutura diferir.
 static func max_numeric_diff(a: String, b: String) -> float:

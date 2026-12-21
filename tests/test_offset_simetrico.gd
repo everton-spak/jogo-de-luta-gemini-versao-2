@@ -75,23 +75,24 @@ func _init() -> void:
 		var post = f.get_component("PostureComponent")
 		check(post.stand_pos.x == 0.0 and post.crouch_pos.x == 0.0 and post.air_pos.x == 0.0,
 			"posturas stand/crouch/air com x=0 (%s)" % f.name)
-	# Aplica as tres posturas e confere collider/hurtbox/throw hurtbox.
+	# Aplica as tres posturas e confere corpo/hurtbox/throw hurtbox
+	# (geometria fixa da etapa 4, sem shapes da engine).
 	var post1 = p1.get_component("PostureComponent")
 	for postura in ["stand", "crouch", "air"]:
 		post1.apply(postura)
-		var xs_ok: bool = p1.get_node("CollisionShape2D").position.x == 0.0 \
-			and p1.get_node("HurtboxArea/CollisionShape2D").position.x == 0.0 \
-			and p1.get_node("ThrowHurtboxArea/CollisionShape2D").position.x == 0.0
-		check(xs_ok, "collider/hurtbox/throw hurtbox com x=0 na postura %s" % postura)
+		var xs_ok: bool = p1.body_offset_fixed.x == 0 \
+			and p1.get_component("HurtboxComponent").box_offset.x == 0.0 \
+			and p1.get_component("ThrowHurtboxComponent").box_offset.x == 0.0
+		check(xs_ok, "corpo/hurtbox/throw hurtbox com x=0 na postura %s" % postura)
 	post1.apply("stand")
 
 	# --- Reset de round nao reaplica offset ---
 	mm.reset_positions()
 	await esperar(5)
-	check(p1.get_node("HurtboxArea/CollisionShape2D").position.x == 0.0 \
-		and p2.get_node("HurtboxArea/CollisionShape2D").position.x == 0.0 \
-		and p1.get_node("CollisionShape2D").position.x == 0.0 \
-		and p2.get_node("CollisionShape2D").position.x == 0.0,
+	check(p1.get_component("HurtboxComponent").box_offset.x == 0.0 \
+		and p2.get_component("HurtboxComponent").box_offset.x == 0.0 \
+		and p1.body_offset_fixed.x == 0 \
+		and p2.body_offset_fixed.x == 0,
 		"apos reset de posicoes, hurtbox/corpo seguem com x=0")
 
 	# --- Alcance espelhado igual: LP, HP e throw ---

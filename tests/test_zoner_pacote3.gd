@@ -92,7 +92,7 @@ func _init() -> void:
 	check(atacando, "P1 entra em Attacking com punch_light")
 	hp1.heal(hp1.max_health)
 	var hp_antes: int = hp1.current_health
-	hurt1._process_strike(hit2, null)
+	hurt1._process_strike(hit2)
 	var dano_counter: int = hp_antes - hp1.current_health
 	check(hurt1.last_counter_hit, "hit durante ataque do P1 e counter-hit")
 	# 1.0595 (triangulo) x 1.25 (counter) = 1.324375; 100 -> 132.
@@ -112,7 +112,7 @@ func _init() -> void:
 		combo.reset_combo()
 	hp1.heal(hp1.max_health)
 	hp_antes = hp1.current_health
-	hurt1._process_strike(hit2, null)
+	hurt1._process_strike(hit2)
 	var dano_neutro: int = hp_antes - hp1.current_health
 	check(not hurt1.last_counter_hit
 		and absf(hurt1.last_damage_multiplier - 1.0595) < 0.0001,

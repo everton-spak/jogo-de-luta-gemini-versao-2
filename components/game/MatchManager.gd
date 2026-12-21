@@ -823,7 +823,7 @@ func _clear_projectiles() -> void:
 func _reset_single_fighter(f: Fighter, spawn_pos: Vector2, initial_dir: float) -> void:
 	if not f or not is_instance_valid(f):
 		return
-	f.global_position = spawn_pos
+	f.set_sim_position(spawn_pos)
 	f.velocity = Vector2.ZERO
 	if "pre_slide_velocity" in f:
 		f.pre_slide_velocity = Vector2.ZERO
@@ -983,9 +983,8 @@ func _apply_box_preview() -> void:
 	var hit := Rect2(center - _box_draft_size * 0.5, _box_draft_size)
 	var hurt := Rect2()
 	var hurt_comp = fighter_p1.get_component("HurtboxComponent")
-	if hurt_comp and hurt_comp.collision_shape and hurt_comp.collision_shape.shape is RectangleShape2D:
-		var hs: Vector2 = hurt_comp.collision_shape.shape.size
-		hurt = Rect2(hurt_comp.collision_shape.global_position - hs * 0.5, hs)
+	if hurt_comp:
+		hurt = hurt_comp.world_rect()
 	if _box_overlay:
 		_box_overlay.set_boxes(hit, hurt, true)
 	box_authoring_changed.emit(box_authoring_text(), true)

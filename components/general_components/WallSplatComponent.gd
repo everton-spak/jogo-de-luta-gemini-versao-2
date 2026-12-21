@@ -9,8 +9,8 @@ extends Component
 # WallSplatState que prende o fighter na parede por pin_duration_frames,
 # dando combo grátis garantido pro atacante.
 #
-# Pré-requisito: a arena precisa ter PAREDES físicas (StaticBody2D ou TileMap
-# com collision nas laterais) pra fighter.is_on_wall() detectar.
+# A parede e o plano da arena na fisica propria (SimPhysics);
+# fighter.is_on_wall() le o contato da ultima integracao.
 
 signal wall_splat(point: Vector2, intensity: float)
 
@@ -43,7 +43,10 @@ signal wall_splat(point: Vector2, intensity: float)
 
 var _last_splat_ms: int = 0
 
-func _physics_process(_delta: float) -> void:
+# Chamado pelo Fighter apos a integracao simultanea, no mesmo tick
+# do impacto (antes rodava no _physics_process filho, logo apos o
+# slide do proprio lutador).
+func check_after_integration() -> void:
 	if not fighter or not fighter.is_on_wall():
 		return
 	var impact_vx: float = absf(fighter.pre_slide_velocity.x) if "pre_slide_velocity" in fighter else absf(fighter.velocity.x)

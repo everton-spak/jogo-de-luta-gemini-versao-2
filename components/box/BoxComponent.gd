@@ -1,39 +1,58 @@
 class_name BoxComponent
 extends Component
 
-@export_group("Nós Físicos")
-## Arraste o Area2D que está dentro deste componente para cá no Inspector
-@export var area_2d: Area2D 
+# Caixa de combate como dado (determinismo etapa 4): offset/tamanho
+# autorados em pixels (float, como nos .tres/cena) e estado
+# ligado/desligado; a geometria de mundo e AABB em ponto fixo
+# calculada do sim_pos do lutador. Nao ha mais area/shape da engine
+# decidindo contato: quem detecta e o SimPhysics, no fim do tick,
+# com entered/exited por diff de pares sobrepostos.
 
-var collision_shape: CollisionShape2D
+const SimPhysicsScript := preload("res://components/game/SimPhysics.gd")
 
-func _on_initialized() -> void:
-	if area_2d:
-		# Busca dinamicamente a forma de colisão (CollisionShape2D) dentro do Area2D
-		for child in area_2d.get_children():
-			if child is CollisionShape2D:
-				collision_shape = child
-				break
-				
-		if not collision_shape:
-			push_warning(name + ": CollisionShape2D não encontrado dentro do Area2D!")
-	else:
-		push_warning(name + ": Area2D não atribuído no Inspector!")
+@export_group("Geometria")
+## Centro da caixa em relacao a origem do lutador (pixels).
+@export var box_offset: Vector2 = Vector2.ZERO
+## Tamanho da caixa (pixels).
+@export var box_size: Vector2 = Vector2(10, 10)
+## Espelha o offset x com o facing (proximity: autorada pra direita).
+## Hitbox nao usa: o offset ja entra assinado pelo AttackComponent.
+@export var flip_with_facing: bool = false
 
-# Funções universais para o AnimationPlayer ou Estados chamarem
+var _box_active: bool = true
+
 func enable_box() -> void:
-	if collision_shape:
-		collision_shape.disabled = false
+	_box_active = true
 
 func disable_box() -> void:
-	if collision_shape:
-		collision_shape.disabled = true
-	
-# Função útil para checar se a caixa está ativa
+	_box_active = false
+
 func is_active() -> bool:
-	if collision_shape:
-		return not collision_shape.disabled
-	return false
+	return _box_active
+
+func world_center_fixed() -> Vector2i:
+	if fighter == null:
+		return SimPhysicsScript.vec_to_fixed(box_offset)
+	fighter.sync_sim_from_node()
+	var offset := box_offset
+	if flip_with_facing:
+		var facing = get_component("FacingComponent")
+		if facing:
+			offset.x *= facing.current_facing
+	return fighter.sim_pos + SimPhysicsScript.vec_to_fixed(offset)
+
+func world_center() -> Vector2:
+	return SimPhysicsScript.vec_to_float(world_center_fixed())
+
+# AABB de mundo em coordenadas dobradas (ver SimPhysics.aabb).
+func world_aabb() -> Array:
+	return SimPhysicsScript.aabb(world_center_fixed(),
+		SimPhysicsScript.vec_to_fixed(box_size))
+
+# Retangulo de mundo em pixels (autoria visual/debug).
+func world_rect() -> Rect2:
+	var centro := world_center()
+	return Rect2(centro - box_size * 0.5, box_size)
 
 # ==========================================
 # INVINCIBILIDADE (i-frames)

@@ -69,8 +69,11 @@ func _init() -> void:
 	var gravada: Dictionary = await sim.run_match(0, 1, 12345, 2, 2, true)
 	var inputs: Array = gravada["inputs"]
 	var hashes: Array = gravada["hashes"]
-	check(inputs.size() >= 3600,
-		"partida gravada tem 3600+ frames (%d)" % inputs.size())
+	# Limiar de sanidade do tamanho da prova (a partida seed 12345
+	# encurtou pra ~3300 frames na etapa 4, fisica propria; o que
+	# prova e o hash identico do replay abaixo).
+	check(inputs.size() >= 3000,
+		"partida gravada tem 3000+ frames (%d)" % inputs.size())
 	check(hashes.size() == inputs.size(), "um hash por frame gravado")
 
 	var replay1: Dictionary = await sim.run_replay(0, 1, inputs, 2)

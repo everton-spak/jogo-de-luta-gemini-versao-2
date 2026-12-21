@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://d2hqaj2ejkic5" path="res://components/camera/FightCamera2D.gd" id="3_cam2d"]
 [ext_resource type="Script" uid="uid://u1w2tp1m18ql" path="res://components/game/MatchManager.gd" id="4_match"]
 [ext_resource type="Script" uid="uid://hlj0okt5fyq8" path="res://components/ui/FightHUD.gd" id="5_hud"]
+[ext_resource type="Script" path="res://components/game/SimPhysics.gd" id="6_simphys"]
 
 [sub_resource type="Gradient" id="Gradient_arena"]
 offsets = PackedFloat32Array(0, 0.55, 1)
@@ -14,12 +15,6 @@ colors = PackedColorArray(0.035, 0.05, 0.12, 1, 0.095, 0.115, 0.22, 1, 0.17, 0.1
 gradient = SubResource("Gradient_arena")
 fill_from = Vector2(0.5, 0)
 fill_to = Vector2(0.5, 1)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_i5ouh"]
-size = Vector2(3200, 40)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_wall"]
-size = Vector2(60, 1400)
 
 [node name="cenario" type="Node" unique_id=1553230697]
 
@@ -46,26 +41,6 @@ color = Color(0.075, 0.09, 0.16, 1)
 position = Vector2(960, 1065)
 scale = Vector2(2.5, 0.05)
 texture = ExtResource("1_i5ouh")
-
-[node name="Paredes" type="Node2D" parent="."]
-
-[node name="Chao" type="StaticBody2D" parent="Paredes" unique_id=217460805]
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Paredes/Chao" unique_id=1578383158]
-position = Vector2(960, 1070)
-shape = SubResource("RectangleShape2D_i5ouh")
-
-[node name="ParedeEsquerda" type="StaticBody2D" parent="Paredes"]
-position = Vector2(-50, 550)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Paredes/ParedeEsquerda"]
-shape = SubResource("RectangleShape2D_wall")
-
-[node name="ParedeDireita" type="StaticBody2D" parent="Paredes"]
-position = Vector2(1970, 550)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Paredes/ParedeDireita"]
-shape = SubResource("RectangleShape2D_wall")
 
 [node name="Player1" parent="." unique_id=1479694764 instance=ExtResource("2_2p5gn")]
 position = Vector2(550, 920)
@@ -100,5 +75,10 @@ fighter_p2 = NodePath("../Opponent")
 [node name="FightHUD" type="CanvasLayer" parent="." unique_id=200002005 node_paths=PackedStringArray("match_manager", "fighter_p1", "fighter_p2")]
 script = ExtResource("5_hud")
 match_manager = NodePath("../MatchManager")
+fighter_p1 = NodePath("../Player1")
+fighter_p2 = NodePath("../Opponent")
+
+[node name="SimPhysics" type="Node" parent="." unique_id=200002006]
+script = ExtResource("6_simphys")
 fighter_p1 = NodePath("../Player1")
 fighter_p2 = NodePath("../Opponent")

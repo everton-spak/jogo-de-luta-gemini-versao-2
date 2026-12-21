@@ -1,7 +1,24 @@
 class_name Fighter
-extends CharacterBody2D
+extends Node2D
 
-@export var target_fighter: CharacterBody2D
+# Lutador como no visual + estado de simulacao em ponto fixo
+# (determinismo etapa 4): nao e mais corpo fisico da engine. Posicao/velocidade autoritativas sao sim_pos /
+# sim_vel (Vector2i, 1024 subpixels por pixel, velocidade em
+# subpixels por segundo); este Node2D so exibe, sincronizado a
+# partir do estado fixo. A integracao (chao/parede/pushbox) e a
+# deteccao de caixas rodam no SimPhysics, depois que os dois
+# lutadores decidem o tick — integracao simultanea, sem o Player1
+# mover antes do Opponent.
+#
+# Compatibilidade: `velocity` continua existindo como propriedade
+# (le/escreve sim_vel quantizado) e atribuir `global_position`
+# (teleporte/reset/teste) e adotado pro estado fixo no inicio do
+# tick e da deteccao. is_on_floor()/is_on_wall() leem o resultado
+# da ultima integracao, como liam o ultimo slide.
+
+const SimPhysicsScript := preload("res://components/game/SimPhysics.gd")
+
+@export var target_fighter: Fighter
 
 # Fase F: personagem aplicado (CharacterData). Default "balanced" pra
 # qualquer cena/teste que nao passe pela selecao continuar igual.
@@ -18,27 +35,90 @@ var _base_sprite_captured: bool = false
 const ARENA_MIN_X: float = 45.0
 const ARENA_MAX_X: float = 1875.0
 
+# --- Estado fixo de simulacao ---
+var sim_pos: Vector2i = Vector2i.ZERO
+var sim_vel: Vector2i = Vector2i.ZERO
+# Geometria do corpo (postura atual), escrita pelo PostureComponent.
+var body_size_fixed: Vector2i = Vector2i(
+	SimPhysicsScript.to_fixed(125.0), SimPhysicsScript.to_fixed(305.5))
+var body_offset_fixed: Vector2i = Vector2i(
+	0, SimPhysicsScript.to_fixed(-22.75))
+var _sim_ready: bool = false
+var _on_floor: bool = false
+var _on_wall: bool = false
+var _resto_x: int = 0
+var _resto_y: int = 0
+# Tick congelado por hitstop: decide nada e nao integra (o pushbox
+# do outro ainda pode empurrar, como antes).
+var _frozen_this_tick: bool = false
+
+var velocity: Vector2:
+	get:
+		return SimPhysicsScript.vec_to_float(sim_vel)
+	set(v):
+		sim_vel = SimPhysicsScript.vec_to_fixed(v)
+
 # Blueprint Fase F: air dash e wall cling, uma vez por tempo no ar.
 var air_dash_used: bool = false
 var wall_cling_used: bool = false
 
 # Lado da parede do cenario encostada: -1 esquerda, +1 direita, 0 nenhuma.
-# Paredes fisicas em x=0/1920; corpo do lutador para perto de 45/1875.
+# Paredes em x=-20/1940 (planos internos); corpo para perto de 45/1875.
 func wall_side() -> float:
-	if global_position.x <= ARENA_MIN_X + 55.0:
+	sync_sim_from_node()
+	if sim_pos.x <= SimPhysicsScript.to_fixed(ARENA_MIN_X + 55.0):
 		return -1.0
-	if global_position.x >= ARENA_MAX_X - 55.0:
+	if sim_pos.x >= SimPhysicsScript.to_fixed(ARENA_MAX_X - 55.0):
 		return 1.0
 	return 0.0
-const PUSHBOX_MIN_DIST: float = 110.0
-const PUSHBOX_MAX_VERT_DIST: float = 240.0
 
 # Trava de segurança: bloqueia _physics_process até a injeção dos componentes terminar.
 var _is_ready_to_fight: bool = false
-# Velocidade capturada imediatamente antes de move_and_slide() (usada por WallSplatComponent).
+
+func is_ready_to_fight() -> bool:
+	return _is_ready_to_fight
+
+# Velocidade capturada imediatamente antes da integracao (usada por
+# WallSplatComponent; nome herdado da era do slide da engine).
 var pre_slide_velocity: Vector2 = Vector2.ZERO
 
+func is_on_floor() -> bool:
+	return _on_floor
+
+func is_on_wall() -> bool:
+	return _on_wall
+
+func is_on_ceiling() -> bool:
+	return false
+
+# Adota uma posicao externa (global_position atribuida por
+# teleporte/reset/teste) pro estado fixo. Sem mudanca externa, o
+# no ja esta sincronizado e nada acontece.
+func sync_sim_from_node() -> void:
+	if not _sim_ready:
+		sim_pos = SimPhysicsScript.vec_to_fixed(global_position)
+		_sim_ready = true
+		return
+	var node_fixed := SimPhysicsScript.vec_to_fixed(global_position)
+	if node_fixed != sim_pos:
+		sim_pos = node_fixed
+		_resto_x = 0
+		_resto_y = 0
+
+func sync_node_from_sim() -> void:
+	if _sim_ready:
+		global_position = SimPhysicsScript.vec_to_float(sim_pos)
+
+# Teleporte explicito em ponto fixo (reset de round, treino).
+func set_sim_position(pos: Vector2) -> void:
+	sim_pos = SimPhysicsScript.vec_to_fixed(pos)
+	_sim_ready = true
+	_resto_x = 0
+	_resto_y = 0
+	sync_node_from_sim()
+
 func _ready() -> void:
+	sync_sim_from_node()
 	# Espera exatamente 1 frame de física para garantir que TUDO foi inicializado
 	# (Filhos, netos e variáveis)
 	await get_tree().physics_frame
@@ -78,6 +158,8 @@ func _physics_process(delta: float) -> void:
 	# 🚨 TRAVA DE SEGURANÇA: Se ainda não carregou, ignora a física!
 	if not _is_ready_to_fight:
 		return
+	sync_sim_from_node()
+	_frozen_this_tick = false
 
 	# Pousou: air dash e wall cling disponiveis de novo no proximo pulo.
 	if is_on_floor():
@@ -94,6 +176,7 @@ func _physics_process(delta: float) -> void:
 
 	var hitstop = get_component("HitstopComponent")
 	if hitstop and hitstop.is_stopped():
+		_frozen_this_tick = true
 		return
 
 	# 🥊 A PONTE DE COMANDO:
@@ -113,63 +196,86 @@ func _physics_process(delta: float) -> void:
 
 	if root_fsm:
 		root_fsm.physics_update(delta)
+	# Sem integrar aqui: o SimPhysics integra os dois lutadores
+	# juntos no fim do tick (etapa 4).
 
+# Integracao manual de um tick (chamada pelo SimPhysics pros dois
+# lutadores ao mesmo tempo): deslocamento velocidade/60 com resto
+# acumulado, depois AABB do corpo contra chao e paredes. Contato
+# zera a componente da velocidade, como o slide fazia.
+func integrate_fixed(passos: int) -> void:
+	sync_sim_from_node()
+	if not _is_ready_to_fight or _frozen_this_tick:
+		return
 	pre_slide_velocity = velocity
-	move_and_slide()
-	_resolve_pushbox_separation()
+	for i in passos:
+		var passo_x: Array = SimPhysicsScript.integrate_axis(sim_vel.x, _resto_x)
+		sim_pos.x += int(passo_x[0])
+		_resto_x = int(passo_x[1])
+		var passo_y: Array = SimPhysicsScript.integrate_axis(sim_vel.y, _resto_y)
+		sim_pos.y += int(passo_y[0])
+		_resto_y = int(passo_y[1])
+		_collide_arena()
+	sync_node_from_sim()
 
-func _resolve_pushbox_separation() -> void:
-	if not target_fighter or not is_instance_valid(target_fighter):
+func _collide_arena() -> void:
+	# Chao: fundo do corpo (centro+offset+meia altura) no plano.
+	# Coordenadas dobradas pra meia altura impar nao perder precisao:
+	# 2*pos_y = 2*chao - 2*offset_y - tamanho_y.
+	var fundo2: int = 2 * (sim_pos.y + body_offset_fixed.y) + body_size_fixed.y
+	if fundo2 >= 2 * SimPhysicsScript.FLOOR_Y and sim_vel.y >= 0:
+		sim_pos.y = SimPhysicsScript.FLOOR_Y - body_offset_fixed.y \
+			- body_size_fixed.y / 2
+		# Tamanho impar em subpixel: o /2 trunca; compensa pra o
+		# fundo ficar exatamente no plano em coordenada dobrada.
+		if (2 * (sim_pos.y + body_offset_fixed.y) + body_size_fixed.y) \
+				< 2 * SimPhysicsScript.FLOOR_Y:
+			sim_pos.y += 1
+		sim_vel.y = 0
+		_resto_y = 0
+		_on_floor = true
+	else:
+		_on_floor = fundo2 >= 2 * SimPhysicsScript.FLOOR_Y and sim_vel.y == 0
+	# Paredes internas x=-20/1940.
+	_on_wall = false
+	var esquerda2: int = 2 * (sim_pos.x + body_offset_fixed.x) - body_size_fixed.x
+	var direita2: int = 2 * (sim_pos.x + body_offset_fixed.x) + body_size_fixed.x
+	if esquerda2 < 2 * SimPhysicsScript.WALL_LEFT_X:
+		sim_pos.x = SimPhysicsScript.WALL_LEFT_X - body_offset_fixed.x \
+			+ body_size_fixed.x / 2
+		if (2 * (sim_pos.x + body_offset_fixed.x) - body_size_fixed.x) \
+				< 2 * SimPhysicsScript.WALL_LEFT_X:
+			sim_pos.x += 1
+		if sim_vel.x < 0:
+			sim_vel.x = 0
+			_resto_x = 0
+		_on_wall = true
+	elif direita2 > 2 * SimPhysicsScript.WALL_RIGHT_X:
+		sim_pos.x = SimPhysicsScript.WALL_RIGHT_X - body_offset_fixed.x \
+			- body_size_fixed.x / 2
+		if (2 * (sim_pos.x + body_offset_fixed.x) + body_size_fixed.x) \
+				> 2 * SimPhysicsScript.WALL_RIGHT_X:
+			sim_pos.x -= 1
+		if sim_vel.x > 0:
+			sim_vel.x = 0
+			_resto_x = 0
+		_on_wall = true
+
+# Depois da integracao+pushbox, no mesmo tick: reacoes que antes
+# rodavam nos componentes filhos logo apos o slide do proprio
+# lutador (wall splat, fim do pulo ativo, facing/proximity).
+func after_integration() -> void:
+	if not _is_ready_to_fight:
 		return
-	if not target_fighter.get("_is_ready_to_fight"):
-		return
-	if root_fsm:
-		var my_tags: Array[String] = root_fsm.get_tags()
-		if "Invincible" in my_tags or "Dodge" in my_tags or "KO" in my_tags:
-			return
-	var opp_fsm = target_fighter.get("root_fsm")
-	if opp_fsm:
-		var opp_tags: Array[String] = opp_fsm.get_tags()
-		if "Invincible" in opp_tags or "Dodge" in opp_tags or "KO" in opp_tags:
-			return
-
-	var dy: float = absf(global_position.y - target_fighter.global_position.y)
-	if dy >= PUSHBOX_MAX_VERT_DIST:
-		return
-
-	var dx: float = global_position.x - target_fighter.global_position.x
-	var overlap: float = PUSHBOX_MIN_DIST - absf(dx)
-	if overlap <= 0.0:
-		return
-
-	var sep_dir: float = signf(dx)
-	if sep_dir == 0.0:
-		var fc = get_component("FacingComponent")
-		if fc and fc.current_facing != 0.0:
-			sep_dir = -fc.current_facing
-		else:
-			sep_dir = 1.0 if get_instance_id() < target_fighter.get_instance_id() else -1.0
-
-	# Se cair do ar bem em cima da cabeça do oponente, escorrega lateralmente com suavidade.
-	if not is_on_floor() and velocity.y >= 0.0:
-		var old_x: float = global_position.x
-		global_position.x = clampf(old_x + sep_dir * overlap, ARENA_MIN_X, ARENA_MAX_X)
-		return
-
-	var half: float = overlap * 0.5
-	var old_self_x: float = global_position.x
-	var old_opp_x: float = target_fighter.global_position.x
-
-	var new_self_x: float = clampf(old_self_x + sep_dir * half, ARENA_MIN_X, ARENA_MAX_X)
-	var applied_self: float = absf(new_self_x - old_self_x)
-	var rem_opp: float = overlap - applied_self
-	var new_opp_x: float = clampf(old_opp_x - sep_dir * rem_opp, ARENA_MIN_X, ARENA_MAX_X)
-	var applied_opp: float = absf(new_opp_x - old_opp_x)
-	if applied_self + applied_opp < overlap:
-		new_self_x = clampf(old_self_x + sep_dir * (overlap - applied_opp), ARENA_MIN_X, ARENA_MAX_X)
-
-	global_position.x = new_self_x
-	target_fighter.global_position.x = new_opp_x
+	var splat = get_component("WallSplatComponent")
+	if splat and splat.has_method("check_after_integration"):
+		splat.check_after_integration()
+	var movement = get_component("MovementComponent")
+	if movement and movement.has_method("after_integration"):
+		movement.after_integration()
+	var facing = get_component("FacingComponent")
+	if facing and facing.has_method("update_after_integration"):
+		facing.update_after_integration()
 
 # ==========================================
 # Fase F: aplicar personagem (CharacterData)

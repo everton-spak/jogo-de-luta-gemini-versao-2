@@ -3,8 +3,9 @@ extends RefCounted
 
 # Resolucao simultanea de hits (correcao aprovada em 2026-12-17).
 #
-# Problema: os callbacks area_entered das hitboxes/hurtboxes rodam em
-# ordem de cena durante o flush de fisica. Antes, o primeiro callback
+# Problema: a deteccao de contato das hitboxes/hurtboxes roda em
+# ordem fixa no fim do tick (SimPhysics, etapa 4; antes eram os
+# callbacks de area da engine no flush de fisica). Antes, o primeiro contato
 # ja aplicava dano e jogava o defensor pra Hurt, desligando a hitbox
 # dele antes do callback dela: LP simultaneo dos dois lados virava
 # vitoria limpa de quem processa primeiro (P1), sem trade. No mirror
@@ -12,7 +13,7 @@ extends RefCounted
 #
 # Agora HurtboxComponent e ThrowHurtboxComponent apenas ENFILEIRAM o
 # contato detectado, com snapshot do estado do defensor naquele frame
-# (tags, stance, direcao de bloqueio, tech). Nenhum callback muta o
+# (tags, stance, direcao de bloqueio, tech). Nenhuma deteccao muta o
 # oponente, entao todos os contatos do mesmo frame de fisica entram
 # na fila. A resolucao roda deferred, no fim do mesmo frame, depois
 # que os dois lutadores atualizaram.
@@ -35,35 +36,6 @@ extends RefCounted
 
 static var _queue: Array = []
 static var _scheduled: bool = false
-
-# Supressao de area_entered duplicado na restauracao de snapshot
-# (determinismo etapa 3, ver StateSnapshot): par de Area2D que ja
-# estava sobreposto no snapshot, mas nao estava antes de
-# restaurar, geraria um area_entered novo na fisica e a hurtbox
-# enfileiraria o mesmo golpe duas vezes. O StateSnapshot registra
-# os pares aqui; a supressao vale pros callbacks dos dois lados
-# do par (hitbox e hurtbox recebem o mesmo area_entered) e expira
-# em poucos frames. Fora de restauracao o mapa fica vazio.
-static var _suppress_entries: Dictionary = {}
-
-static func suppress_restore_entry(area_a: Area2D, area_b: Area2D,
-		expiry_frame: int) -> void:
-	_suppress_entries["%d|%d" % [area_a.get_instance_id(),
-		area_b.get_instance_id()]] = expiry_frame
-
-static func clear_suppressed_entries() -> void:
-	_suppress_entries.clear()
-
-static func should_suppress_entry(area_a: Area2D, area_b: Area2D) -> bool:
-	if area_a == null or area_b == null or _suppress_entries.is_empty():
-		return false
-	var now := Engine.get_physics_frames()
-	for key in ["%d|%d" % [area_a.get_instance_id(), area_b.get_instance_id()],
-			"%d|%d" % [area_b.get_instance_id(), area_a.get_instance_id()]]:
-		if _suppress_entries.has(key) \
-				and now <= int(_suppress_entries[key]):
-			return true
-	return false
 
 static func enqueue(entry: Dictionary) -> void:
 	_queue.append(entry)

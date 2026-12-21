@@ -13,7 +13,7 @@ extends RefCounted
 # snapshot nunca e mutado pela simulacao). Restaurar deve ser
 # chamado entre ticks de fisica (ex.: no ponto do await
 # physics_frame do harness, ou no _process do jogo), nunca dentro
-# de callback de Area2D/_physics_process de um lutador.
+# do _physics_process de um lutador/deteccao do SimPhysics.
 #
 # O que entra:
 # - Lutadores: posicao/velocidade/on_floor/on_wall, HP, barras
@@ -59,12 +59,12 @@ extends RefCounted
 # - Deferreds ja agendados que nao sao estado (ex.: start_invuln
 #   deferred do throw): capture entre ticks, depois do flush de
 #   deferreds do frame, como fazem harness e replay.
-# - Area2D: pares ja sobrepostos no snapshot nao geram
-#   area_entered de novo na restauracao (supressao por par com
-#   expiracao curta no StrikeResolver); sem isso a hurtbox
-#   enfileiraria o mesmo golpe duas vezes.
+# - Caixas (etapa 4): o conjunto de pares sobrepostos do
+#   SimPhysics entra no snapshot; restaurado, ele nao re-dispara
+#   entered de contato ja sobreposto (sem isso a hurtbox
+#   enfileiraria o mesmo golpe duas vezes).
 
-const VERSION := 1
+const VERSION := 2
 const SKIP_VARS := {
 	"sub_components": true, # mapa de filhos, reconstruido pela cena
 	"_global_state_map": true, # idem (FSM)
@@ -91,6 +91,10 @@ static func capture(mm: MatchManager, external_ais: Array = []) -> Dictionary:
 			if child is HadoukenProjectile \
 					and not child.is_queued_for_deletion():
 				projectiles.append(child)
+	for f in [mm.fighter_p1, mm.fighter_p2]:
+		f.sync_sim_from_node()
+	for proj in projectiles:
+		proj.sync_sim_from_node()
 	var ctx := _build_ctx(mm, projectiles)
 	var proj_snaps: Array = []
 	for proj in projectiles:
@@ -111,7 +115,8 @@ static func capture(mm: MatchManager, external_ais: Array = []) -> Dictionary:
 		"projectiles": proj_snaps,
 		"ais": ai_snaps,
 		"strike_queue": _encode(StrikeResolver._queue, ctx),
-		"overlaps": _capture_overlaps(ctx),
+		"overlaps": _sim_physics_overlaps(mm),
+		"detect_states": _sim_physics_detect_states(mm),
 	}
 
 # Registro ref logica <-> no, pra codificar referencias.
@@ -217,34 +222,6 @@ static func _capture_geometry(node: Node) -> Dictionary:
 		geo["modulate"] = _encode(n2.modulate, {})
 		geo["self_modulate"] = _encode(n2.self_modulate, {})
 		geo["z_index"] = n2.z_index
-	if node is CharacterBody2D:
-		var body := node as CharacterBody2D
-		geo["velocity"] = _encode(body.velocity, {})
-		geo["collision_layer"] = body.collision_layer
-		geo["collision_mask"] = body.collision_mask
-		geo["motion_mode"] = int(body.motion_mode)
-		geo["up_direction"] = _encode(body.up_direction, {})
-		geo["floor_snap_length"] = body.floor_snap_length
-		geo["floor_max_angle"] = body.floor_max_angle
-		geo["safe_margin"] = body.safe_margin
-		geo["on_floor"] = body.is_on_floor()
-		geo["on_wall"] = body.is_on_wall()
-		geo["on_ceiling"] = body.is_on_ceiling()
-	if node is Area2D:
-		var area := node as Area2D
-		geo["monitoring"] = area.monitoring
-		geo["monitorable"] = area.monitorable
-		geo["collision_layer"] = area.collision_layer
-		geo["collision_mask"] = area.collision_mask
-		geo["priority"] = area.priority
-	if node is CollisionShape2D:
-		var col := node as CollisionShape2D
-		geo["disabled"] = col.disabled
-		geo["shape"] = _capture_shape(col.shape)
-	if node is CollisionPolygon2D:
-		var poly := node as CollisionPolygon2D
-		geo["disabled"] = poly.disabled
-		geo["polygon"] = _encode(poly.polygon, {})
 	if node is AnimatedSprite2D:
 		var sprite := node as AnimatedSprite2D
 		geo["animation"] = String(sprite.animation)
@@ -257,23 +234,6 @@ static func _capture_geometry(node: Node) -> Dictionary:
 		geo["offset"] = _encode(sprite.offset, {})
 		geo["centered"] = sprite.centered
 	return geo
-
-static func _capture_shape(shape: Shape2D) -> Dictionary:
-	if shape == null:
-		return {"kind": "none"}
-	if shape is RectangleShape2D:
-		return {"kind": "rect", "size": _encode(shape.size, {})}
-	if shape is CircleShape2D:
-		return {"kind": "circle", "radius": shape.radius}
-	if shape is CapsuleShape2D:
-		return {"kind": "capsule", "radius": shape.radius,
-			"height": shape.height}
-	if shape is SegmentShape2D:
-		return {"kind": "segment", "a": _encode(shape.a, {}),
-			"b": _encode(shape.b, {})}
-	if shape.resource_path != "":
-		return {"kind": "resource", "path": shape.resource_path}
-	return {"kind": "other"}
 
 static func _capture_connections(node: Node, ctx: Dictionary) -> Array:
 	var out: Array = []
@@ -291,24 +251,18 @@ static func _capture_connections(node: Node, ctx: Dictionary) -> Array:
 				})
 	return out
 
-static func _capture_overlaps(ctx: Dictionary) -> Array:
-	var pairs: Array = []
-	var seen: Dictionary = {}
-	for ref in ctx["by_ref"]:
-		var node: Node = ctx["by_ref"][ref]
-		if not (node is Area2D) or not (node as Area2D).monitoring:
-			continue
-		for other in (node as Area2D).get_overlapping_areas():
-			if not ctx["by_id"].has(other.get_instance_id()):
-				continue
-			var other_ref: String = ctx["by_id"][other.get_instance_id()]
-			var key: String = ref + "|" + other_ref \
-				if ref < other_ref else other_ref + "|" + ref
-			if seen.has(key):
-				continue
-			seen[key] = true
-			pairs.append(key.split("|"))
-	return pairs
+static func _sim_physics(mm: MatchManager) -> Node:
+	var cena := mm.get_parent() if mm else null
+	return cena.get_node_or_null("SimPhysics") if cena else null
+
+static func _sim_physics_detect_states(mm: MatchManager) -> Dictionary:
+	var sim = mm.get_parent().get_node_or_null("SimPhysics") \
+		if mm and mm.get_parent() else null
+	return sim.detect_states.duplicate() if sim else {}
+
+static func _sim_physics_overlaps(mm: MatchManager) -> Dictionary:
+	var sim := _sim_physics(mm)
+	return sim.overlaps.duplicate() if sim else {}
 
 # ============================================================
 # Codificacao de valores (serializavel, tipos simples)
@@ -432,15 +386,22 @@ static func _decode(valor, ctx: Dictionary):
 
 static func _decode_curve(data: Dictionary, ctx: Dictionary) -> Curve:
 	var curve := Curve.new()
+	# Pontos antes de min/max: add_point clampa o y pelo max_value
+	# vigente (curva do dash tem ponto 1.45 com max_value 1.0; na
+	# ordem inversa o restore achatava o arranque do dash pra 1.0).
+	curve.min_value = -1000000.0
+	curve.max_value = 1000000.0
+	for point in data["points"]:
+		curve.add_point(_decode(point["pos"], ctx),
+			_decode(point["left"], ctx), _decode(point["right"], ctx),
+			int(point["left_mode"]), int(point["right_mode"]))
 	curve.min_domain = float(data["min_domain"])
 	curve.max_domain = float(data["max_domain"])
 	curve.min_value = float(data["min_value"])
 	curve.max_value = float(data["max_value"])
 	curve.bake_resolution = int(data["bake_resolution"])
-	for point in data["points"]:
-		curve.add_point(_decode(point["pos"], ctx),
-			_decode(point["left"], ctx), _decode(point["right"], ctx),
-			int(point["left_mode"]), int(point["right_mode"]))
+	# sample_baked sem bake devolve valor errado.
+	curve.bake()
 	return curve
 
 # ============================================================
@@ -456,21 +417,12 @@ static func restore(mm: MatchManager, snap: Dictionary,
 	if scene_root == null or mm.fighter_p1 == null or mm.fighter_p2 == null:
 		return false
 
-	# Pares sobrepostos antes da restauracao (refs logicas, com os
-	# projéteis atuais numerados na ordem da cena): o que ja estava
-	# sobreposto nao gera area_entered novo; o resto do snapshot
-	# precisa de supressao.
+	# Recria os projéteis do snapshot (os atuais saem de cena ja,
+	# sem esperar o queue_free, pra nao duplicar hitbox no tick).
 	var proj_antes: Array = []
 	for child in scene_root.get_children():
 		if child is HadoukenProjectile:
 			proj_antes.append(child)
-	var ctx_antes := _build_ctx(mm, proj_antes)
-	var overlaps_antes: Dictionary = {}
-	for pair in _capture_overlaps(ctx_antes):
-		overlaps_antes["|".join(pair)] = true
-
-	# Recria os projéteis do snapshot (os atuais saem de cena ja,
-	# sem esperar o queue_free, pra nao duplicar hitbox no tick).
 	for proj in proj_antes:
 		scene_root.remove_child(proj)
 		proj.free()
@@ -484,7 +436,6 @@ static func restore(mm: MatchManager, snap: Dictionary,
 		projectiles.append(proj)
 	var ctx := _build_ctx(mm, projectiles)
 
-	StrikeResolver.clear_suppressed_entries()
 	StrikeResolver._queue = []
 	StrikeResolver._scheduled = false
 
@@ -503,7 +454,7 @@ static func restore(mm: MatchManager, snap: Dictionary,
 	for fighter in [mm.fighter_p1, mm.fighter_p2]:
 		_rebuild_fsm_refs(fighter)
 		_kill_vfx_tweens(fighter)
-		_sync_body_state(fighter, snap["p1" if fighter == mm.fighter_p1 else "p2"])
+		fighter.sync_node_from_sim()
 
 	# IA interna e externas (estado + RNG).
 	if snap["mm_ai"] == null:
@@ -529,15 +480,19 @@ static func restore(mm: MatchManager, snap: Dictionary,
 	if mm._ko_pending:
 		mm.call_deferred("_resolve_ko_round_end")
 
-	# Supressao dos area_entered duplicados (expira em 3 frames).
-	var expiry := Engine.get_physics_frames() + 3
-	for pair in snap.get("overlaps", []):
-		if overlaps_antes.has("|".join(pair)):
-			continue
-		var a: Node = ctx["by_ref"].get(String(pair[0]))
-		var b: Node = ctx["by_ref"].get(String(pair[1]))
-		if a is Area2D and b is Area2D:
-			StrikeResolver.suppress_restore_entry(a, b, expiry)
+	# Pares ja sobrepostos no snapshot voltam pro SimPhysics: a
+	# proxima deteccao so gera entered de contato novo.
+	var sim := _sim_physics(mm)
+	if sim:
+		sim.overlaps = (snap.get("overlaps", {}) as Dictionary).duplicate()
+		sim.detect_states = (snap.get("detect_states", {}) as Dictionary).duplicate()
+		# Restore no meio do tick (ponto do await physics_frame):
+		# detect_states valem pra deteccao deste tick e o proximo
+		# recaptura. Restore entre ticks: o proximo _begin_tick nao
+		# pode recapturar por cima dos estados restaurados.
+		sim._skip_next_begin = not sim._in_tick
+	for proj in projectiles:
+		proj.sync_node_from_sim()
 
 	# HUD ressincroniza pelos sinais (banner/cosmetico fora).
 	mm.phase_changed.emit(mm.Phase.keys()[int(mm.phase)])
@@ -574,6 +529,17 @@ static func _restore_vars(obj: Object, vars: Dictionary,
 			atual.seed = decoded.seed
 			atual.state = decoded.state
 			continue
+		# Array tipado (ex.: _buffer Array[Dictionary] do historico
+		# de inputs, _used_moves_in_sequence Array[String]): set()
+		# com Array sem tipo e recusado em silencio e o valor velho
+		# ficava. Recria com o mesmo tipo e copia os elementos.
+		if atual is Array and decoded is Array and atual.is_typed():
+			var novo: Array = atual.duplicate()
+			novo.clear()
+			for item in decoded:
+				novo.append(item)
+			obj.set(nome, novo)
+			continue
 		obj.set(nome, decoded)
 
 static func _restore_geometry(node: Node, geo: Dictionary,
@@ -593,31 +559,6 @@ static func _restore_geometry(node: Node, geo: Dictionary,
 		n2.modulate = _decode(geo["modulate"], ctx)
 		n2.self_modulate = _decode(geo["self_modulate"], ctx)
 		n2.z_index = int(geo["z_index"])
-	if node is CharacterBody2D:
-		var body := node as CharacterBody2D
-		body.collision_layer = int(geo["collision_layer"])
-		body.collision_mask = int(geo["collision_mask"])
-		body.motion_mode = int(geo["motion_mode"])
-		body.up_direction = _decode(geo["up_direction"], ctx)
-		body.floor_snap_length = float(geo["floor_snap_length"])
-		body.floor_max_angle = float(geo["floor_max_angle"])
-		body.safe_margin = float(geo["safe_margin"])
-		body.velocity = _decode(geo["velocity"], ctx)
-	if node is Area2D:
-		var area := node as Area2D
-		area.collision_layer = int(geo["collision_layer"])
-		area.collision_mask = int(geo["collision_mask"])
-		area.priority = int(geo["priority"])
-		area.monitoring = bool(geo["monitoring"])
-		area.monitorable = bool(geo["monitorable"])
-	if node is CollisionShape2D:
-		var col := node as CollisionShape2D
-		_restore_shape(col, geo.get("shape", {}), ctx)
-		col.disabled = bool(geo["disabled"])
-	if node is CollisionPolygon2D:
-		var poly := node as CollisionPolygon2D
-		poly.polygon = _decode(geo["polygon"], ctx)
-		poly.disabled = bool(geo["disabled"])
 	if node is AnimatedSprite2D:
 		var sprite := node as AnimatedSprite2D
 		sprite.speed_scale = float(geo["speed_scale"])
@@ -640,41 +581,6 @@ static func _restore_geometry(node: Node, geo: Dictionary,
 			sprite.pause()
 	if node is Node2D:
 		(node as Node2D).reset_physics_interpolation()
-
-static func _restore_shape(col: CollisionShape2D, data: Dictionary,
-		ctx: Dictionary) -> void:
-	match String(data.get("kind", "none")):
-		"none":
-			col.shape = null
-		"rect":
-			if not (col.shape is RectangleShape2D):
-				col.shape = RectangleShape2D.new()
-			_ensure_local_shape(col)
-			col.shape.size = _decode(data["size"], ctx)
-		"circle":
-			if not (col.shape is CircleShape2D):
-				col.shape = CircleShape2D.new()
-			_ensure_local_shape(col)
-			col.shape.radius = float(data["radius"])
-		"capsule":
-			if not (col.shape is CapsuleShape2D):
-				col.shape = CapsuleShape2D.new()
-			_ensure_local_shape(col)
-			col.shape.radius = float(data["radius"])
-			col.shape.height = float(data["height"])
-		"segment":
-			if not (col.shape is SegmentShape2D):
-				col.shape = SegmentShape2D.new()
-			_ensure_local_shape(col)
-			col.shape.a = _decode(data["a"], ctx)
-			col.shape.b = _decode(data["b"], ctx)
-		"resource":
-			col.shape = load(String(data["path"]))
-
-static func _ensure_local_shape(col: CollisionShape2D) -> void:
-	if col.shape and not col.shape.resource_local_to_scene:
-		col.shape = col.shape.duplicate()
-		col.shape.resource_local_to_scene = true
 
 static func _restore_connections(node: Node, connections: Array,
 		ctx: Dictionary) -> void:
@@ -716,20 +622,3 @@ static func _kill_vfx_tweens(fighter: Fighter) -> void:
 		if tween is Tween and tween.is_valid():
 			tween.kill()
 		vfx.set(nome, null)
-
-# is_on_floor/is_on_wall sao estado interno do ultimo
-# move_and_slide; se o estado atual difere do fotografado, um
-# slide com velocidade zero na posicao restaurada ressincroniza
-# sem mover o lutador (verificado em probe headless).
-static func _sync_body_state(fighter: Fighter, entry: Dictionary) -> void:
-	var geo: Dictionary = entry.get("geometry", {})
-	if geo.is_empty():
-		return
-	var velocity := fighter.velocity
-	if fighter.is_on_floor() != bool(geo.get("on_floor", false)) \
-			or fighter.is_on_wall() != bool(geo.get("on_wall", false)) \
-			or fighter.is_on_ceiling() != bool(geo.get("on_ceiling", false)):
-		fighter.velocity = Vector2.ZERO
-		fighter.move_and_slide()
-	fighter.velocity = velocity
-	fighter.reset_physics_interpolation()

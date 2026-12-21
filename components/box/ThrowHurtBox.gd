@@ -14,28 +14,12 @@ extends BoxComponent
 
 @export var throw_tech_window_msec: int = 117 # ~7 frames a 60fps
 
-func _on_initialized() -> void:
-	super._on_initialized()
-	if area_2d and not area_2d.area_entered.is_connected(_on_area_entered):
-		area_2d.area_entered.connect(_on_area_entered)
-
-func _resolve_throw_hitbox(area: Area2D) -> HitboxComponent:
-	var p := area.get_parent()
-	if p == null:
-		return null
-	if p is HitboxComponent and p.is_throw and p.is_active():
-		return p
-	if p is CharacterBody2D and p.has_method("get_component"):
-		var hb = p.get_component("HitboxComponent")
-		if hb is HitboxComponent and hb.area_2d == area and hb.is_throw and hb.is_active():
-			return hb
-	return null
-
-func _on_area_entered(area: Area2D) -> void:
-	if StrikeResolver.should_suppress_entry(area_2d, area):
-		return # par ja sobreposto no snapshot restaurado (etapa 3)
-	var hit_node := _resolve_throw_hitbox(area)
-	if hit_node == null or not fighter or hit_node.fighter == fighter:
+# Contato detectado pelo SimPhysics (entered hitbox de throw x
+# throw hurtbox): enfileira no StrikeResolver com snapshot do
+# tech, igual ao antigo callback de area da engine.
+func enqueue_contact(hit_node: HitboxComponent) -> void:
+	if hit_node == null or not hit_node.is_throw or not fighter \
+			or hit_node.fighter == fighter:
 		return
 
 	var main_fsm = fighter.get_component("StateMachine")
@@ -103,7 +87,7 @@ func resolve_queued_throw(entry: Dictionary) -> void:
 		if atk_cancel and atk_cancel.has_method("confirm_hit"):
 			atk_cancel.confirm_hit()
 
-	# Invuln temporária deferred pra evitar erro durante flush de sinais da Area2D.
+	# Invuln temporária deferred: entra no fim do frame da resolucao.
 	call_deferred("start_invuln", 0.55, "thrown")
 	var hurtbox = fighter.get_component("HurtboxComponent")
 	if hurtbox and hurtbox.has_method("start_invuln"):

@@ -425,10 +425,6 @@
 [ext_resource type="Resource" path="res://data/moves/stand_tatsumaki_heavy.tres" id="900_32"]
 [ext_resource type="Resource" path="res://data/moves/stand_tatsumaki_light.tres" id="900_33"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_kkgei"]
-resource_local_to_scene = true
-size = Vector2(125, 305.5)
-
 [sub_resource type="SpriteFrames" id="SpriteFrames_u8vuu"]
 animations = [{
 "frames": [{
@@ -1432,30 +1428,8 @@ animations = [{
 "speed": 10.0
 }]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_p6pc0"]
-resource_local_to_scene = true
-size = Vector2(168, 30)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_hurtbox"]
-resource_local_to_scene = true
-size = Vector2(125, 305.5)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_throwhurt"]
-resource_local_to_scene = true
-size = Vector2(115, 290)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_proximity"]
-resource_local_to_scene = true
-size = Vector2(210, 260)
-
-[node name="CharacterBody2D" type="CharacterBody2D" unique_id=1479694764]
-collision_layer = 2
-collision_mask = 1
+[node name="Fighter" type="Node2D" unique_id=1479694764]
 script = ExtResource("1_lw0jh")
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=402613336]
-position = Vector2(0, -22.75)
-shape = SubResource("RectangleShape2D_kkgei")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=104352017]
 position = Vector2(0, -21.45)
@@ -1469,15 +1443,6 @@ position = Vector2(162.5, -93.6)
 
 [node name="ProjectileSpawnAir" type="Marker2D" parent="." unique_id=1111111112]
 position = Vector2(160, -3.9)
-
-[node name="Area2D" type="Area2D" parent="." unique_id=513479111]
-collision_layer = 4
-collision_mask = 8
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=834360442]
-position = Vector2(0, 0)
-shape = SubResource("RectangleShape2D_p6pc0")
-debug_color = Color(0.87469006, 0.30542198, 0.42780703, 0.41960785)
 
 [node name="Component" type="Node" parent="." unique_id=1893086232]
 script = ExtResource("1_g2els")
@@ -1528,9 +1493,10 @@ metadata/_custom_type_script = "uid://cp8m2r3n9xkb4"
 script = ExtResource("168_prjsp")
 metadata/_custom_type_script = "uid://dxn7q4mz8vplg"
 
-[node name="HitboxComponent" type="Node" parent="Component" unique_id=693266882 node_paths=PackedStringArray("area_2d")]
+[node name="HitboxComponent" type="Node" parent="Component" unique_id=693266882]
 script = ExtResource("186_5uixd")
-area_2d = NodePath("../../Area2D")
+box_offset = Vector2(0, 0)
+box_size = Vector2(168, 30)
 metadata/_custom_type_script = "uid://buuofxfnkis7t"
 
 [node name="InputBufferComponent" type="Node" parent="Component" unique_id=1998499313]
@@ -1666,17 +1632,21 @@ script = ExtResource("336_hstp")
 [node name="ScalingComboComponent" type="Node" parent="Component" unique_id=200001003]
 script = ExtResource("337_sclg")
 
-[node name="HurtboxComponent" type="Node" parent="Component" unique_id=200001004 node_paths=PackedStringArray("area_2d")]
+[node name="HurtboxComponent" type="Node" parent="Component" unique_id=200001004]
 script = ExtResource("338_hrtb")
-area_2d = NodePath("../../HurtboxArea")
+box_offset = Vector2(0, -22.75)
+box_size = Vector2(125, 305.5)
 
-[node name="ThrowHurtboxComponent" type="Node" parent="Component" unique_id=200001005 node_paths=PackedStringArray("area_2d")]
+[node name="ThrowHurtboxComponent" type="Node" parent="Component" unique_id=200001005]
 script = ExtResource("339_thrt")
-area_2d = NodePath("../../ThrowHurtboxArea")
+box_offset = Vector2(0, -22.75)
+box_size = Vector2(115, 290)
 
-[node name="ProximityBoxComponent" type="Node" parent="Component" unique_id=200001006 node_paths=PackedStringArray("area_2d")]
+[node name="ProximityBoxComponent" type="Node" parent="Component" unique_id=200001006]
 script = ExtResource("340_prxb")
-area_2d = NodePath("../../ProximityArea")
+box_offset = Vector2(120, -22.75)
+box_size = Vector2(210, 260)
+flip_with_facing = true
 
 [node name="StateMachine" type="Node" parent="Component" unique_id=1543863041]
 script = ExtResource("174_nswu7")
@@ -2065,30 +2035,3 @@ metadata/_custom_type_script = "uid://cn5p8k4mxqvb3"
 [node name="WakeupState" type="Node" parent="Component/StateMachine/KnockdownFSM" unique_id=300000004]
 script = ExtResource("301_wake")
 metadata/_custom_type_script = "uid://dr3w7n9qpmckx"
-
-[node name="HurtboxArea" type="Area2D" parent="." unique_id=200001011]
-collision_layer = 8
-collision_mask = 4
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtboxArea" unique_id=200001012]
-position = Vector2(0, -22.75)
-shape = SubResource("RectangleShape2D_hurtbox")
-debug_color = Color(0.18, 0.85, 0.35, 0.35)
-
-[node name="ThrowHurtboxArea" type="Area2D" parent="." unique_id=200001013]
-collision_layer = 8
-collision_mask = 4
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="ThrowHurtboxArea" unique_id=200001014]
-position = Vector2(0, -22.75)
-shape = SubResource("RectangleShape2D_throwhurt")
-debug_color = Color(0.95, 0.85, 0.2, 0.3)
-
-[node name="ProximityArea" type="Area2D" parent="." unique_id=200001015]
-collision_layer = 16
-collision_mask = 8
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="ProximityArea" unique_id=200001016]
-position = Vector2(120, -22.75)
-shape = SubResource("RectangleShape2D_proximity")
-debug_color = Color(0.25, 0.55, 0.98, 0.25)

@@ -1,8 +1,8 @@
 class_name FightCamera2D
 extends Camera2D
 
-@export var target_p1: CharacterBody2D
-@export var target_p2: CharacterBody2D
+@export var target_p1: Fighter
+@export var target_p2: Fighter
 
 @export_group("Movimento e Suavização")
 @export var smooth_speed: float = 12.0
@@ -40,11 +40,11 @@ func _find_targets_if_needed() -> void:
 	if target_p1 and target_p2:
 		return
 		
-	var fighters: Array[CharacterBody2D] = []
+	var fighters: Array[Fighter] = []
 	var parent = get_parent()
 	if parent:
 		for child in parent.get_children():
-			if child is CharacterBody2D:
+			if child is Fighter:
 				fighters.append(child)
 				
 	if fighters.size() >= 1 and not target_p1:

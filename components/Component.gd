@@ -2,7 +2,7 @@ class_name Component
 extends Node
 
 # --- REFERÊNCIAS DA HIERARQUIA ---
-var fighter: CharacterBody2D
+var fighter: Fighter
 var parent_component: Component
 var sub_components: Dictionary = {} # O dicionário que guarda todos os filhos que também são componentes
 var _is_initialized: bool = false
@@ -14,7 +14,7 @@ func _ready() -> void:
 	# organizadoras (Nodes vazios) e ainda consiga achar o Fighter no topo.
 	var current_parent = get_parent()
 	while current_parent != null:
-		if current_parent is CharacterBody2D:
+		if current_parent is Fighter:
 			fighter = current_parent
 			break # Achou o lutador, pode parar de subir!
 		elif current_parent is Component:

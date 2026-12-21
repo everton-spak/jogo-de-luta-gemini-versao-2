@@ -18,15 +18,11 @@ signal strike_received(attacker: Node, is_blocking: bool, hitstun_sec: float, ta
 var last_damage_multiplier: float = 1.0
 var last_counter_hit: bool = false
 
-func _on_initialized() -> void:
-	super._on_initialized()
-	if area_2d and not area_2d.area_entered.is_connected(_on_area_entered):
-		area_2d.area_entered.connect(_on_area_entered)
-
-func _on_area_entered(area: Area2D) -> void:
-	if StrikeResolver.should_suppress_entry(area_2d, area):
-		return # par ja sobreposto no snapshot restaurado (etapa 3)
-	var hb := _resolve_hitbox(area)
+# Contato detectado pelo SimPhysics (entered hitbox x hurtbox, ou
+# projetil x hurtbox): enfileira no StrikeResolver com snapshot do
+# defensor, igual ao antigo callback de area da engine.
+func enqueue_contact(hb: HitboxComponent, contact_point: Vector2,
+		src_x: float, projectile: Node = null) -> void:
 	if hb == null or hb.is_throw:
 		return
 	# Nunca apanha do próprio golpe/projétil.
@@ -43,7 +39,7 @@ func _on_area_entered(area: Area2D) -> void:
 	var tags = main_fsm.get_tags()
 	if "Invincible" in tags or "KO" in tags:
 		return
-	var snap := _make_snapshot(hb, area, main_fsm, tags)
+	var snap := _make_snapshot(hb, contact_point, src_x, main_fsm, tags)
 	StrikeResolver.enqueue({
 		"kind": "strike",
 		"hurtbox": self,
@@ -52,12 +48,13 @@ func _on_area_entered(area: Area2D) -> void:
 		"is_blocking": snap["is_blocking"],
 		"snapshot": snap,
 		"hitbox": hb,
-		"hit_area": area,
+		"projectile": projectile,
 	})
 
 # Fotografa tudo que a resolucao precisa: dados do golpe (a hitbox
 # pode ser reconfigurada depois) e estado do defensor neste frame.
-func _make_snapshot(hit_node: HitboxComponent, hit_area: Area2D, main_fsm, tags) -> Dictionary:
+func _make_snapshot(hit_node: HitboxComponent, contact_point: Vector2,
+		src_x: float, main_fsm, tags) -> Dictionary:
 	var input_buffer = fighter.get_component("InputBufferComponent")
 	var current_stance: String = _current_stance(main_fsm)
 	var dir_string: String = "N"
@@ -75,10 +72,6 @@ func _make_snapshot(hit_node: HitboxComponent, hit_area: Area2D, main_fsm, tags)
 		elif dir_string == "DB" and hit_node.attack_level != "high":
 			is_blocking = true
 			block_stance = "crouch"
-	var src_x: float = hit_area.global_position.x if hit_area else fighter.global_position.x
-	var contact_point: Vector2 = fighter.global_position + Vector2(0, -80)
-	if hit_area and is_instance_valid(hit_area):
-		contact_point = hit_area.global_position
 	return {
 		"tags": tags.duplicate(),
 		"stance": current_stance,
@@ -96,38 +89,16 @@ func _make_snapshot(hit_node: HitboxComponent, hit_area: Area2D, main_fsm, tags)
 
 # Chamado pelo StrikeResolver no fim do frame da deteccao.
 func resolve_queued_strike(entry: Dictionary) -> void:
-	var processed: bool = _process_strike(entry.get("hitbox"), entry.get("hit_area"),
+	var processed: bool = _process_strike(entry.get("hitbox"),
 		entry.get("snapshot", {}))
 	# Projéteis somem ao acertar quando o golpe conectou (não se o alvo estava invencível/KO).
-	# Normalmente o proprio projétil ja se consumiu no callback dele
+	# Normalmente o proprio projétil ja se consumiu na deteccao
 	# (com hit-confirm); aqui e so a rede de seguranca.
 	if processed:
-		var hit_area = entry.get("hit_area")
-		if hit_area and is_instance_valid(hit_area):
-			var owner_node = hit_area.get_parent()
-			if owner_node and not (owner_node is CharacterBody2D) \
-					and owner_node.has_method("_on_hit"):
-				owner_node._on_hit()
-
-# Descobre qual HitboxComponent é dono da Area2D que entrou.
-# - Hitbox de lutador: a Area2D fica na raiz do Fighter; só vale se for a area_2d
-#   da HitboxComponent dele e estiver ativa.
-# - Projétil: a Area2D é filha do projétil, que tem um nó "HitboxComponent" ativo.
-func _resolve_hitbox(area: Area2D) -> HitboxComponent:
-	var p := area.get_parent()
-	if p == null:
-		return null
-	if p is HitboxComponent:
-		return p if p.is_active() else null
-	if p is CharacterBody2D and p.has_method("get_component"):
-		var hb = p.get_component("HitboxComponent")
-		if hb is HitboxComponent and hb.area_2d == area and hb.is_active():
-			return hb
-		return null
-	var proj_hb = p.get_node_or_null("HitboxComponent")
-	if proj_hb is HitboxComponent and proj_hb.is_active():
-		return proj_hb
-	return null
+		var projectile = entry.get("projectile")
+		if projectile and is_instance_valid(projectile) \
+				and projectile.has_method("_on_hit"):
+			projectile._on_hit()
 
 # Stance real do lutador. O current_state da raiz é uma pasta (stance "any"),
 # então olhamos o chão e o estado folha ativo.
@@ -143,7 +114,7 @@ func _current_stance(main_fsm) -> String:
 # Resolve um strike. Com snapshot (caminho normal, via StrikeResolver),
 # bloqueio/counter/stance vem do frame da deteccao; sem snapshot
 # (chamada direta de teste), fotografa na hora, comportamento antigo.
-func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null,
+func _process_strike(hit_node: HitboxComponent,
 		snap: Dictionary = {}) -> bool:
 	if not fighter: return false
 
@@ -157,7 +128,10 @@ func _process_strike(hit_node: HitboxComponent, hit_area: Area2D = null,
 		# PASSO 1: I-Frames ou já em KO — golpe absorvido sem efeito.
 		if "Invincible" in live_tags or "KO" in live_tags:
 			return false
-		snap = _make_snapshot(hit_node, hit_area, main_fsm, live_tags)
+		snap = _make_snapshot(hit_node,
+			fighter.global_position + Vector2(0, -80),
+			hit_node.world_center().x if hit_node.fighter else fighter.global_position.x,
+			main_fsm, live_tags)
 
 	# PASSO 2 (bloqueio High/Low) ja foi decidido no snapshot.
 	var tags: Array = snap["tags"]

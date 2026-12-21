@@ -6,7 +6,7 @@ extends Component
 @export var initial_facing: float = 1.0
 
 var current_facing: float = 1.0 # 1.0 = Direita, -1.0 = Esquerda
-var opponent: CharacterBody2D # Referência ao outro lutador
+var opponent: Fighter # Referência ao outro lutador
 
 func _on_initialized() -> void:
 	if initial_facing != 1.0:
@@ -26,7 +26,7 @@ func _resolve_opponent() -> void:
 		
 	if owner and owner.get_parent():
 		var opp = owner.get_parent().get_node_or_null("Opponent")
-		if opp is CharacterBody2D and opp != fighter:
+		if opp is Fighter and opp != fighter:
 			opponent = opp
 			if fighter and fighter.target_fighter == null:
 				fighter.target_fighter = opp
@@ -35,18 +35,26 @@ func _resolve_opponent() -> void:
 	# Busca outro Fighter na cena automaticamente
 	if fighter and fighter.get_parent():
 		for child in fighter.get_parent().get_children():
-			if child is CharacterBody2D and child != fighter:
+			if child is Fighter and child != fighter:
 				opponent = child
 				if fighter.target_fighter == null:
 					fighter.target_fighter = child
 				break
 
 func _physics_process(_delta: float) -> void:
+	_update_facing_if_allowed()
+
+# Chamado pelo Fighter depois da integracao simultanea (SimPhysics),
+# antes da deteccao de caixas: o facing final do tick e o da posicao
+# ja integrada, como era apos o slide (etapa 4).
+func update_after_integration() -> void:
+	_update_facing_if_allowed()
+
+func _update_facing_if_allowed() -> void:
 	var fsm = get_component("StateMachine")
 	if fsm:
 		if not _can_flip(fsm.get_tags()):
 			return
-			
 	_update_facing()
 
 func _can_flip(tags: Array[String]) -> bool:
@@ -82,9 +90,8 @@ func set_facing(dir: float) -> void:
 		var anim_comp = fighter.get_component("AnimatedSpriteComponent")
 		if anim_comp and "sprite" in anim_comp and anim_comp.sprite:
 			anim_comp.sprite.flip_h = (current_facing == -1.0)
-		var prox_area = fighter.get_node_or_null("ProximityArea")
-		if prox_area:
-			prox_area.scale.x = current_facing
+		# Proximity espelha pelo facing na geometria da caixa
+		# (BoxComponent.flip_with_facing), sem no de area.
 	
 	# Inverte TODAS as caixas de colisão de uma vez!
 	if flip_node:

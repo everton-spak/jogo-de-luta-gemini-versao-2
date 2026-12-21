@@ -1,6 +1,11 @@
 class_name MovementComponent
 extends Component
 
+# Etapa 4: gravidade/atrito/aceleracao operam direto no sim_vel
+# inteiro do Fighter (ponto fixo); os parametros autorados seguem
+# em px/s e px/s^2 e sao convertidos na borda de cada chamada.
+const SimPhysicsScript := preload("res://components/game/SimPhysics.gd")
+
 # --- CONFIGURAÇÕES GERAIS (FÍSICA KOF) ---
 @export_group("Physics Settings")
 @export var default_gravity: float = 2900.0
@@ -24,6 +29,12 @@ var active_descent_curve: Curve = null
 var _active_jump_left_floor: bool = false
 
 func _physics_process(_delta: float) -> void:
+	# A limpeza do pulo ativo roda apos a integracao simultanea
+	# (after_integration), no mesmo tick do pouso, como rodava apos
+	# o slide. Aqui nao faz nada.
+	pass
+
+func after_integration() -> void:
 	if not has_active_jump or not fighter:
 		return
 	if not fighter.is_on_floor():
@@ -42,8 +53,10 @@ func _physics_process(_delta: float) -> void:
 # ==========================================
 func apply_gravity(delta: float, gravity_multiplier: float = 1.0) -> void:
 	if not fighter.is_on_floor():
-		fighter.velocity.y += default_gravity * gravity_multiplier * delta
-		fighter.velocity.y = minf(fighter.velocity.y, max_fall_speed)
+		fighter.sim_vel.y += SimPhysicsScript.to_fixed(
+			default_gravity * gravity_multiplier * delta)
+		fighter.sim_vel.y = mini(fighter.sim_vel.y,
+			SimPhysicsScript.to_fixed(max_fall_speed))
 
 func set_active_jump(
 	gravity: float,
@@ -102,7 +115,7 @@ func apply_air_gravity(delta: float) -> void:
 		apply_gravity(delta)
 		return
 	var curve_mult: float = 1.0
-	if fighter.velocity.y < 0.0:
+	if fighter.sim_vel.y < 0:
 		active_ascent_time += delta
 		var t_asc: float = clampf(active_ascent_time / maxf(0.01, active_ascent_duration), 0.0, 1.0)
 		curve_mult = active_ascent_curve.sample_baked(t_asc) if active_ascent_curve else lerpf(0.95, 1.05, t_asc)
@@ -110,27 +123,33 @@ func apply_air_gravity(delta: float) -> void:
 		active_fall_time += delta
 		var t_fall: float = clampf(active_fall_time / maxf(0.01, active_fall_duration), 0.0, 1.0)
 		curve_mult = active_descent_curve.sample_baked(t_fall) if active_descent_curve else lerpf(1.05, 1.28, t_fall)
-	fighter.velocity.y = minf(fighter.velocity.y + active_air_gravity * curve_mult * delta, max_jump_fall_speed)
+	fighter.sim_vel.y = mini(fighter.sim_vel.y + SimPhysicsScript.to_fixed(
+		active_air_gravity * curve_mult * delta),
+		SimPhysicsScript.to_fixed(max_jump_fall_speed))
 
 func apply_jump_force(jump_force: float) -> void:
-	fighter.velocity.y = -jump_force
+	fighter.sim_vel.y = -SimPhysicsScript.to_fixed(jump_force)
 
 # ==========================================
 # 2. EIXO X (CAMINHADA E ATRITO)
 # ==========================================
 func move_horizontal(direction: float, max_speed: float, acceleration: float, delta: float) -> void:
-	fighter.velocity.x = move_toward(fighter.velocity.x, direction * max_speed, acceleration * delta)
+	fighter.sim_vel.x = _move_toward_fixed(fighter.sim_vel.x,
+		SimPhysicsScript.to_fixed(direction * max_speed),
+		SimPhysicsScript.to_fixed(acceleration * delta))
 
 func apply_friction(friction_amount: float, delta: float) -> void:
-	fighter.velocity.x = move_toward(fighter.velocity.x, 0, friction_amount * delta)
+	fighter.sim_vel.x = _move_toward_fixed(fighter.sim_vel.x, 0,
+		SimPhysicsScript.to_fixed(friction_amount * delta))
 
 # Trava o X instantaneamente — útil no enter() de ataques que não devem carregar momentum
 func stop_horizontal() -> void:
-	fighter.velocity.x = 0.0
+	fighter.sim_vel.x = 0
 
 # Desaceleração no ar — para ataques aéreos que perdem momentum gradualmente
 func apply_air_decel(decel: float, delta: float) -> void:
-	fighter.velocity.x = move_toward(fighter.velocity.x, 0.0, decel * delta)
+	fighter.sim_vel.x = _move_toward_fixed(fighter.sim_vel.x, 0,
+		SimPhysicsScript.to_fixed(decel * delta))
 
 # ==========================================
 # 3. MOVIMENTO BURST (DASH / IMPULSO)
@@ -148,7 +167,9 @@ func apply_facing_impulse(speed_x: float, speed_y: float = 0.0) -> void:
 # Chame a cada frame no physics_update enquanto quiser o avanço
 func apply_attack_step(speed: float, delta: float) -> void:
 	var f_dir = _get_facing()
-	fighter.velocity.x = move_toward(fighter.velocity.x, speed * f_dir, speed * 8.0 * delta)
+	fighter.sim_vel.x = _move_toward_fixed(fighter.sim_vel.x,
+		SimPhysicsScript.to_fixed(speed * f_dir),
+		SimPhysicsScript.to_fixed(speed * 8.0 * delta))
 
 # Recuo do próprio personagem ao conectar um golpe pesado (recoil)
 # Aplica na direção CONTRÁRIA ao facing
@@ -160,13 +181,14 @@ func apply_knockback_self(force_x: float, force_y: float = 0.0) -> void:
 # 4. TELEPORTE (POSIÇÃO INSTANTÂNEA)
 # ==========================================
 func teleport_to(target_global_position: Vector2, reset_velocity: bool = true) -> void:
-	fighter.global_position = target_global_position
+	fighter.set_sim_position(target_global_position)
 	if reset_velocity:
 		fighter.velocity = Vector2.ZERO
 
 func teleport_forward(distance_x: float, distance_y: float = 0.0, reset_velocity: bool = true) -> void:
 	var f_dir = _get_facing()
-	fighter.global_position += Vector2(distance_x * f_dir, distance_y)
+	fighter.set_sim_position(fighter.global_position
+		+ Vector2(distance_x * f_dir, distance_y))
 	if reset_velocity:
 		fighter.velocity = Vector2.ZERO
 
@@ -184,3 +206,10 @@ func _get_facing() -> float:
 	if facing_comp:
 		return facing_comp.current_facing
 	return 1.0
+
+# move_toward inteiro (ponto fixo): passo maximo por chamada, sem
+# passar do alvo. Simetrico no sinal, como o float era.
+static func _move_toward_fixed(atual: int, alvo: int, passo_max: int) -> int:
+	if atual < alvo:
+		return mini(atual + passo_max, alvo)
+	return maxi(atual - passo_max, alvo)

@@ -101,7 +101,7 @@ func _on_initialized() -> void:
 	if not fighter:
 		var current_node = get_parent()
 		while current_node != null:
-			if current_node is CharacterBody2D:
+			if current_node is Fighter:
 				fighter = current_node
 				break
 			current_node = current_node.get_parent()

@@ -150,3 +150,22 @@ corrotinas), golpe de projetil em recovery com projetil vivo que
 acerta na continuacao, durante hitstop e durante pausa de carga com
 o botao segurado. Rode com `--fixed-fps` pra simular rapido:
 `godot --headless --fixed-fps 60 --path . --script res://tests/test_snapshot.gd`.
+
+## Fisica fixa (determinismo etapa 4)
+
+`test_fisica_fixa.gd` (22 checagens): fisica propria em ponto fixo
+(`components/game/SimPhysics.gd`, 1px = 1024 subpixels) no lugar do
+corpo/slide/areas da engine. Trava estatica de que o nucleo nao usa
+corpo fisico, slide, area nem shape da engine; unidade do ponto fixo
+(integracao impar espelhavel, resto acumulado exato em 60 ticks,
+AABB encostada nao sobrepoe e com 1 subpixel sobrepoe, circulo-AABB
+do projetil); cena (pouso no chao exato, parede, pushbox simetrico
+sem deslocar o ponto medio, proximity entra/sai, hitbox encostada na
+borda nao acerta e com 1px de overlap acerta) e a prova central:
+partida mirror gravada pelos inputs re-simulada com inputs espelhados
+e lados trocados com hash espelhado identico frame a frame (a
+assimetria de ~0,5px da ordem de processamento da engine fechou).
+A deteccao reproduz o atraso de 1 tick que ligar/desligar a shape
+tinha na engine (estado das caixas capturado no inicio do tick),
+entao o timing de hit nao andou. Rode com `--fixed-fps`:
+`godot --headless --fixed-fps 60 --path . --script res://tests/test_fisica_fixa.gd`.

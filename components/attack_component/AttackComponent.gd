@@ -256,15 +256,10 @@ func setup_hitbox(state) -> void:
 	# Fase E: estados de agarrão ligam is_throw (antes nunca era setado e o
 	# ThrowHurtbox nunca recebia o grab).
 	hitbox.is_throw = state.type_dim in ["super_throw", "throw", "grab"]
-	if hitbox.area_2d:
-		hitbox.area_2d.position = Vector2(state.hitbox_offset.x * f_dir, state.hitbox_offset.y)
-	if hitbox.collision_shape:
-		if hitbox.collision_shape.shape is RectangleShape2D:
-			if not hitbox.collision_shape.shape.resource_local_to_scene:
-				hitbox.collision_shape.shape = hitbox.collision_shape.shape.duplicate()
-				hitbox.collision_shape.shape.resource_local_to_scene = true
-			hitbox.collision_shape.shape.size = state.hitbox_size
-		hitbox.collision_shape.debug_color = Color(1.0, 0.0, 0.0, 0.4)
+	# Geometria como dado da caixa (etapa 4): offset ja assinado
+	# pelo facing; o SimPhysics monta a AABB fixa na deteccao.
+	hitbox.box_offset = Vector2(state.hitbox_offset.x * f_dir, state.hitbox_offset.y)
+	hitbox.box_size = state.hitbox_size
 
 func enable_hitbox() -> void:
 	if hitbox: hitbox.enable_box()
@@ -280,5 +275,4 @@ func disable_hitbox() -> void:
 func apply_multiplier(mult: float) -> void:
 	if not hitbox or not _state or mult == 1.0: return
 	hitbox.damage = int(_state.damage * mult)
-	if hitbox.collision_shape and hitbox.collision_shape.shape is RectangleShape2D:
-		hitbox.collision_shape.shape.size = _state.hitbox_size * mult
+	hitbox.box_size = _state.hitbox_size * mult

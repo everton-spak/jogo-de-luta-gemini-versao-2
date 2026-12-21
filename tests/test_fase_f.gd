@@ -136,7 +136,7 @@ func _init() -> void:
 	hp1.heal(hp1.max_health)
 	var hp_antes: int = hp1.current_health
 	# P1 neutro (sem atacar): so triangulo do zoner.
-	hurt1._process_strike(hit2, null)
+	hurt1._process_strike(hit2)
 	var dano_triangulo: int = hp_antes - hp1.current_health
 	check(hurt1.last_damage_multiplier > 1.0 and not hurt1.last_counter_hit, "triangulo aplicado sem counter")
 	check(dano_triangulo > 100, "dano com vantagem do triangulo (%d > 100)" % dano_triangulo)
