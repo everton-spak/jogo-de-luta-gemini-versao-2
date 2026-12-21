@@ -926,17 +926,22 @@ func box_authoring_text() -> String:
 		return "AUTORIA DE CAIXAS (B)\nNenhum golpe com .tres no P1"
 	var md = state.move_data
 	var anim := _box_animation()
-	var sprite := _box_sprite()
-	var fps := 0.0
-	if sprite and sprite.sprite_frames and anim != "" and sprite.sprite_frames.has_animation(anim):
-		fps = sprite.sprite_frames.get_animation_speed(anim)
-	var anim_frames := int(round(float(_box_frame_count()) / fps * 60.0)) if fps > 0.0 else 0
+	# Frame data real da variante mostrada (etapa 2): close tem
+	# active/recovery proprios no .tres; base e a variante far.
+	var active := int(md.active_frames)
+	var recovery := int(md.recovery_frames)
+	if _box_variant == "close" and int(md.active_frames_close) > 0:
+		active = int(md.active_frames_close)
+		recovery = int(md.recovery_frames_close)
+	var total := int(md.startup_frames) + active + recovery
+	var spawn_txt := " | spawn frame %d" % int(md.spawn_tick) \
+		if int(md.spawn_tick) > 0 else ""
 	var lines: Array[String] = []
 	lines.append("AUTORIA DE CAIXAS (B) - %s" % String(state.name))
 	lines.append("%s | variante %s" % [md.resource_path.get_file(), _box_variant])
-	lines.append("anim %s frame %d/%d | startup %d active %d recovery %d (0=anim, ~%df)" % [
+	lines.append("anim %s frame %d/%d | startup %d active %d recovery %d total %df%s" % [
 		anim if anim != "" else "-", _box_frame + 1, _box_frame_count(),
-		int(md.startup_frames), int(md.active_frames), int(md.recovery_frames), anim_frames])
+		int(md.startup_frames), active, recovery, total, spawn_txt])
 	lines.append("hitbox offset %s tamanho %s%s" % [_box_draft_offset, _box_draft_size,
 		"  *nao gravado" if _box_dirty else ""])
 	lines.append("hurtbox verde: por postura, so visualizacao")
@@ -1289,13 +1294,26 @@ func _fd_is_attack_leaf(leaf) -> bool:
 func _fd_start_record(leaf) -> Dictionary:
 	# Numeros do .tres quando o estado tem move_data; senao os exports do
 	# estado (que o _apply_move_data ja preencheu a partir do .tres).
+	# Etapa 2: active/recovery sao reais; na variante close valem os
+	# campos _close, resolvidos pelo AttackComponent no begin.
 	var md = leaf.get("move_data")
+	var active_tres := int(md.active_frames) if md else int(leaf.get("active_frames"))
+	var recovery_tres := int(md.recovery_frames) if md else int(leaf.get("recovery_frames"))
+	var variant := ""
+	var atk = fighter_p1.get_component("AttackComponent") if fighter_p1 else null
+	if atk and atk.has_method("current_move_state") and atk.current_move_state() == leaf:
+		active_tres = atk.current_active_frames()
+		recovery_tres = atk.current_recovery_frames()
+		variant = atk.current_variant()
 	var rec := {
 		"name": String(leaf.name),
 		"leaf_id": leaf.get_instance_id(),
+		"variant": variant,
+		"spawn_tick": int(md.spawn_tick) if md else int(leaf.get("spawn_tick")) \
+			if leaf.get("spawn_tick") != null else 0,
 		"startup_tres": int(md.startup_frames) if md else int(leaf.get("startup_frames")),
-		"active_tres": int(md.active_frames) if md else int(leaf.get("active_frames")),
-		"recovery_tres": int(md.recovery_frames) if md else int(leaf.get("recovery_frames")),
+		"active_tres": active_tres,
+		"recovery_tres": recovery_tres,
 		"hitstun_sec": float(md.hitstun) if md else float(leaf.get("hitstun")),
 		"phase": "startup",
 		"elapsed": 0,
@@ -1314,7 +1332,12 @@ func _fd_classify_phase(leaf, elapsed: int) -> String:
 		var phase: String = atk.current_phase()
 		return phase if phase != "none" else "recovery"
 	if leaf is ProjectileAttackState:
-		return "recovery" if leaf.get("_spawned") else "startup"
+		var clock := int(leaf.get("_clock"))
+		if clock < int(leaf.get("spawn_tick")):
+			return "startup"
+		if clock <= int(leaf.get("startup_frames")) + int(leaf.get("active_frames")):
+			return "active"
+		return "recovery"
 	if elapsed <= int(leaf.get("startup_frames")):
 		return "startup"
 	var hitbox = fighter_p1.get_component("HitboxComponent") if fighter_p1 else null
@@ -1322,11 +1345,22 @@ func _fd_classify_phase(leaf, elapsed: int) -> String:
 		return "active"
 	return "recovery"
 
+# Frame atual do golpe no relogio dele (congela na pausa de carga/
+# viagem, igual a contagem que encerra o golpe). Shoryuken nao tem
+# relogio proprio (fim pela fisica): vale state_frames.
+func _fd_elapsed(leaf) -> int:
+	var atk = fighter_p1.get_component("AttackComponent") if fighter_p1 else null
+	if atk and atk.has_method("current_move_state") and atk.current_move_state() == leaf:
+		return atk.clock_elapsed()
+	if leaf is ProjectileAttackState:
+		return int(leaf.get("_clock"))
+	return int(leaf.get("state_frames"))
+
 func _tick_frame_data() -> void:
 	_fd_tick += 1
 	var leaf = _fd_active_leaf(fighter_p1)
 	if _fd_is_attack_leaf(leaf):
-		var elapsed := int(leaf.get("state_frames"))
+		var elapsed := _fd_elapsed(leaf)
 		if _fd_current.is_empty() or int(_fd_current["leaf_id"]) != leaf.get_instance_id() \
 				or elapsed < int(_fd_current["elapsed"]):
 			if not _fd_current.is_empty():
@@ -1438,6 +1472,8 @@ func frame_data_snapshot() -> Dictionary:
 		"startup_tres": 0, "active_tres": 0, "recovery_tres": 0,
 		"hitstun_frames": 0,
 		"contact_frame": 0,
+		"variant": "",
+		"spawn_tick": 0,
 		"advantage_hit": _fd_advantage_hit,
 		"advantage_block": _fd_advantage_block,
 		"advantage_source": _fd_advantage_source,
@@ -1446,11 +1482,11 @@ func frame_data_snapshot() -> Dictionary:
 	}
 	if rec.is_empty():
 		return snap
-	# Segmentos do meter: .tres quando explicito, senao o medido ao vivo
-	# (active/recovery = 0 no .tres significa duracao da animacao).
-	var startup := int(rec["startup_tres"]) if int(rec["startup_tres"]) > 0 else int(rec["count_startup"])
-	var active := int(rec["active_tres"]) if int(rec["active_tres"]) > 0 else int(rec["count_active"])
-	var recovery := int(rec["recovery_tres"]) if int(rec["recovery_tres"]) > 0 else int(rec["count_recovery"])
+	# Segmentos do meter: frame data real do .tres (etapa 2), ja com a
+	# variante close/far resolvida no record.
+	var startup := int(rec["startup_tres"])
+	var active := int(rec["active_tres"])
+	var recovery := int(rec["recovery_tres"])
 	snap.merge({
 		"move_name": String(rec["name"]),
 		"phase": String(rec["phase"]),
@@ -1463,6 +1499,8 @@ func frame_data_snapshot() -> Dictionary:
 		"recovery_tres": int(rec["recovery_tres"]),
 		"hitstun_frames": FrameDataScript.stun_frames(float(rec["hitstun_sec"])),
 		"contact_frame": int(rec["contact_frame"]),
+		"variant": String(rec.get("variant", "")),
+		"spawn_tick": int(rec.get("spawn_tick", 0)),
 	}, true)
 	return snap
 
@@ -1470,13 +1508,14 @@ func frame_data_text() -> String:
 	var s := frame_data_snapshot()
 	if String(s["move_name"]) == "":
 		return "FRAME DATA (F11)\nFaca um golpe com o P1"
-	var active_txt := str(s["active"]) + ("" if int(s["active_tres"]) > 0 else " (anim)")
-	var recovery_txt := str(s["recovery"]) + ("" if int(s["recovery_tres"]) > 0 else " (anim)")
 	var lines: Array[String] = []
-	lines.append("FRAME DATA (F11) - %s" % s["move_name"])
+	var variant_txt := " (%s)" % String(s["variant"]) if String(s["variant"]) != "" else ""
+	lines.append("FRAME DATA (F11) - %s%s" % [s["move_name"], variant_txt])
 	lines.append("fase: %s  frame %d/%d" % [s["phase"], s["elapsed"], maxi(int(s["total"]), int(s["elapsed"]))])
-	lines.append("startup %d | active %s | recovery %s | total %d" % [
-		s["startup"], active_txt, recovery_txt, s["total"]])
+	var spawn_txt := " | spawn frame %d" % int(s["spawn_tick"]) \
+		if int(s["spawn_tick"]) > 0 else ""
+	lines.append("startup %d | active %d | recovery %d | total %d%s" % [
+		s["startup"], s["active"], s["recovery"], s["total"], spawn_txt])
 	lines.append("hitstun/blockstun: %df" % s["hitstun_frames"])
 	var adv_line := "vantagem hit %s | block %s" % [
 		FrameDataScript.format_advantage(s["advantage_hit"]),

@@ -4,16 +4,46 @@ extends Resource
 # Dados de um golpe (Fase D). Um arquivo .tres por golpe nesta pasta:
 # balancear = editar o .tres, sem tocar em código. O State aplica estes
 # valores em _on_initialized() quando move_data está setado na cena.
+#
+# Frame data real (determinismo etapa 2, 2026-12-21): startup/active/
+# recovery sao a duracao do golpe em frames de fisica (60fps), medidos
+# golpe a golpe da duracao que a animacao tinha quando ela era o relogio
+# (total = ticks da animacao + 1, com a pausa de carga/viagem congelando
+# a contagem igual congelava a animacao). A animacao virou so exibicao:
+# pausar/forcar o sprite nao muda a duracao do golpe.
+# - Corpo-a-corpo: hitbox liga no fim do startup e desliga no fim do
+#   active; recovery 0 = hitbox ativa ate o ultimo frame (era assim com
+#   a animacao). active+recovery > 0 em todo golpe folha.
+# - Variante close (anim_close): active_frames_close/recovery_frames_
+#   close valem com o oponente perto; os campos base sao a variante far
+#   (ou a unica, sem anim_close).
+# - Projetil: spawn_tick e o frame da contagem em que o projetil nasce
+#   (medido: frame 5 da animacao a 10fps = tick 31); recovery_frames e
+#   o antigo recovery_time em segundos convertido pelos ticks que o
+#   timer realmente consumia (0,25s/0,26s = 16f; 0,35s/0,36s = 22f).
+# - Excecoes: shoryuken/flash terminam pela fisica (deslize por
+#   distancia/parede + subida ate comecar a descer), nao por contagem;
+#   active/recovery deles sao o total nominal medido sem parede nem
+#   carga (48f leve / 58f pesado), pra painel e validador. Joudan conta
+#   53f excluindo o freeze de viagem (pose pausada enquanto avanca ate
+#   a distancia/parede); a duracao de parede varia. Os .tres de FSM pai
+#   (stand_attack, crouch_attack, air_attack, shoryuken_f_s_m) nao sao
+#   golpes folha e ficam zerados.
 
 @export_group("Lifecycle Frames")
 @export var startup_frames: int = 3
 @export var active_frames: int = 0
 @export var recovery_frames: int = 0
+@export var active_frames_close: int = 0
+@export var recovery_frames_close: int = 0
 
 @export_group("Animação")
 @export var animation_name: String = ""
 @export var recovery_state: String = ""
 @export var charge_pause_frame: int = -1
+# Frame do relogio do golpe em que a pausa de carga engaja (medido do
+# charge_pause_frame da animacao; a contagem manda, o sprite so pausa).
+@export var charge_pause_tick: int = 0
 @export var anim_close: String = ""
 @export var offset_close: Vector2 = Vector2.ZERO
 @export var size_close: Vector2 = Vector2.ZERO
@@ -38,4 +68,5 @@ extends Resource
 @export var proj_damage: int = 8
 @export var proj_hitstun: float = 0.30
 @export var proj_knockback: Vector2 = Vector2(260, -65)
-@export var recovery_time: float = 0.0
+# Frame da contagem do golpe em que o projetil nasce (0 = sem projetil).
+@export var spawn_tick: int = 0

@@ -5,11 +5,14 @@
 [resource]
 script = ExtResource("1")
 startup_frames = 3
-active_frames = 0
+active_frames = 35
 recovery_frames = 0
+active_frames_close = 34
+recovery_frames_close = 0
 animation_name = ""
 recovery_state = ""
 charge_pause_frame = -1
+charge_pause_tick = 0
 anim_close = "hp_close"
 offset_close = Vector2(78, -65)
 size_close = Vector2(70, 60)
@@ -30,4 +33,4 @@ proj_speed_y = 0.0
 proj_damage = 8
 proj_hitstun = 0.3
 proj_knockback = Vector2(260, -65)
-recovery_time = 0.0
+spawn_tick = 0

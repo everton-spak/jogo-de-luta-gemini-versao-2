@@ -145,6 +145,13 @@ func charging_button_for(state) -> String:
 		return ""
 	return prefix + "_" + state.strength_dim
 
+# True quando a pausa de carga ja engajou (animacao pausada no
+# charge_pause_frame). Antes disso o botao segurado bloqueia o ciclo
+# mas a animacao ainda avanca ate o frame de pausa — o relogio de
+# frames do golpe (etapa 2) acompanha essa diferenca.
+func charge_anim_paused() -> bool:
+	return _is_charging
+
 # Processa a fase de charge. Retorna `true` se o state está pausado (caller deve
 # pular sua própria física neste frame).
 func tick_charge(state, charging_btn: String) -> bool:
@@ -180,7 +187,9 @@ func tick_charge(state, charging_btn: String) -> bool:
 		if state.fighter:
 			state.fighter.velocity = Vector2.ZERO
 
-		if not _is_charging and state.anim.get_current_frame() >= state.charge_pause_frame:
+		# Engaja pela contagem (charge_pause_tick do .tres), nao pelo
+		# frame do sprite: determinismo etapa 2.
+		if not _is_charging and state.charge_clock_frames() >= state.charge_pause_tick:
 			_is_charging = true
 			state.anim.pause()
 

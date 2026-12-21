@@ -1,7 +1,7 @@
 extends SceneTree
 # Frame meter + painel de frame data no treino (F11, ideia do SF3comp):
-# startup/active/recovery lidos do .tres (0 = duracao da animacao, medido
-# ao vivo) e vantagem on hit/on block medida na pratica.
+# startup/active/recovery reais lidos do .tres (etapa 2 do
+# determinismo) e vantagem on hit/on block medida na pratica.
 const FrameDataScript := preload("res://components/ui/FrameData.gd")
 var falhas := 0
 var total := 0
@@ -17,7 +17,8 @@ func _init() -> void:
 	check(FrameDataScript.stun_frames(0.2) == 12, "hitstun 0.20s = 12f")
 	check(FrameDataScript.total_frames(3, 4, 10) == 17, "total 3+4+10 = 17")
 	check(FrameDataScript.has_explicit_total(4, 10), "active/recovery > 0 = total explicito")
-	check(not FrameDataScript.has_explicit_total(0, 0), "active/recovery 0 = duracao da animacao")
+	check(not FrameDataScript.has_explicit_total(0, 0), "active 0 = sem frame data")
+	check(FrameDataScript.has_explicit_total(28, 0), "recovery 0 e legitimo (hitbox ate o fim)")
 	# Total 20, conecta no frame 5, stun 18f: restam 15 ocupados -> +3.
 	check(FrameDataScript.theoretical_advantage(0.3, 20, 5) == 3, "vantagem teorica +3")
 	# Meaty: conecta tarde (frame 10) -> vantagem maior.
@@ -37,8 +38,10 @@ func _init() -> void:
 	# --- Leitura do .tres ---
 	var lp = load("res://data/moves/stand_light_punch.tres")
 	check(lp != null and lp.startup_frames == 3, "stand_light_punch.tres startup 3")
-	check(lp.active_frames == 0 and lp.recovery_frames == 0,
-		"stand_light_punch.tres active/recovery 0 (animacao)")
+	check(lp.active_frames == 28 and lp.recovery_frames == 0,
+		"stand_light_punch.tres active 28 recovery 0 (total far 31f)")
+	check(lp.active_frames_close == 33 and lp.recovery_frames_close == 0,
+		"stand_light_punch.tres variante close total 36f")
 	check(FrameDataScript.stun_frames(lp.hitstun) == 13, "hitstun do .tres = 13f")
 
 	# --- Integracao na cena ---
@@ -72,7 +75,8 @@ func _init() -> void:
 	check(int(snap["hitstun_frames"]) == 13, "hitstun do golpe = 13f no painel")
 	check(String(snap["phase"]) in ["startup", "active"],
 		"fase ao vivo startup/active (veio %s)" % snap["phase"])
-	# Espera o golpe terminar: active medido da animacao, total fechado.
+	# Espera o golpe terminar: active do .tres (variante far, p2 longe),
+	# total fechado pela contagem.
 	for i in 90:
 		await physics_frame
 		if not bool(mm.frame_data_snapshot()["running"]):
@@ -80,7 +84,11 @@ func _init() -> void:
 	snap = mm.frame_data_snapshot()
 	check(not bool(snap["running"]) and String(snap["phase"]) == "done",
 		"golpe terminou e ficou no painel")
-	check(int(snap["active"]) > 0, "active medido da animacao > 0 (veio %d)" % int(snap["active"]))
+	check(int(snap["active"]) == 28 and int(snap["total"]) == 31,
+		"active/total do .tres no painel (veio %d/%d)" % [int(snap["active"]), int(snap["total"])])
+	check(String(snap["variant"]) == "far", "painel mostra variante far")
+	check(not ("(anim)" in mm.frame_data_text()),
+		"painel sem marcador (anim) obsoleto")
 	check(int(snap["total"]) == int(snap["startup"]) + int(snap["active"]) + int(snap["recovery"]),
 		"total = startup+active+recovery")
 	check("StandLightPunch" in mm.frame_data_text() and "vantagem hit" in mm.frame_data_text(),

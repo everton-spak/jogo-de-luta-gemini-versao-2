@@ -41,9 +41,19 @@ func physics_update(delta: float) -> void:
 		if _check_macro(charging_btn):
 			return
 		if _tick_charge(charging_btn):
-			return # paused — não avança o tick do AttackComponent
+			# Carga bloqueia o ciclo (launch espera o release), mas o
+			# relogio do golpe avanca enquanto a animacao nao pausou.
+			if attack:
+				attack.tick_blocked(not (special and special.charge_anim_paused()))
+			return
 
 	if attack: attack.tick(delta)
+
+func charge_clock_frames() -> int:
+	return attack.clock_elapsed() if attack else state_frames
+
+func hitstop_resumed() -> void:
+	if attack: attack.hitstop_resumed()
 
 func exit() -> void:
 	super.exit()

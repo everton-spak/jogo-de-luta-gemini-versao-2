@@ -5,11 +5,14 @@
 [resource]
 script = ExtResource("1")
 startup_frames = 3
-active_frames = 0
+active_frames = 55
 recovery_frames = 0
+active_frames_close = 0
+recovery_frames_close = 0
 animation_name = "shoryuken"
 recovery_state = ""
 charge_pause_frame = 2
+charge_pause_tick = 9
 anim_close = ""
 offset_close = Vector2(0, 0)
 size_close = Vector2(0, 0)
@@ -30,4 +33,4 @@ proj_speed_y = 0.0
 proj_damage = 8
 proj_hitstun = 0.3
 proj_knockback = Vector2(260, -65)
-recovery_time = 0.0
+spawn_tick = 0

@@ -81,17 +81,27 @@ e as posicoes, e completar avanca pro proximo trial com banner. Rode com
 
 ## Frame meter + frame data no treino
 
-`test_frame_data.gd` (38 checagens): no treino, F11 liga/desliga o frame
+`test_frame_data.gd` (42 checagens): no treino, F11 liga/desliga o frame
 meter e o painel de frame data do golpe atual do P1 (ideia do SF3comp).
-Startup/active/recovery vem do `.tres` do golpe; como hoje
-active/recovery = 0 nos `.tres` (duracao da animacao), essas fases sao
-medidas ao vivo e marcadas "(anim)" no painel. A vantagem on hit/on
-block e medida na pratica (frame em que o defensor volta a agir menos
-frame em que o atacante volta a agir; blockstun usa o mesmo valor do
-hitstun neste jogo), com calculo teorico imediato quando o `.tres`
-definir active/recovery explicitos. Knockdown/juggle nao gera vantagem
-simples. Rode com
+Startup/active/recovery reais vem do `.tres` do golpe (etapa 2 do
+determinismo), com a variante close/far resolvida e o spawn do
+projetil quando houver. A vantagem on hit/on block e medida na pratica
+(frame em que o defensor volta a agir menos frame em que o atacante
+volta a agir; blockstun usa o mesmo valor do hitstun neste jogo), com
+calculo teorico imediato pelo total do `.tres`. Knockdown/juggle nao
+gera vantagem simples. Rode com
 `godot --headless --path . --script res://tests/test_frame_data.gd`.
+
+`test_frame_data_real.gd` (21 checagens): etapa 2 do determinismo —
+todo golpe folha com active+recovery > 0 e total medido da animacao
+quando ela era o relogio (excecoes: `.tres` de FSM pai zerados;
+shoryuken/flash com total nominal e fim pela fisica; joudan com
+relogio sem o freeze de viagem), golpe encerrando pela contagem mesmo
+com sprite pausado/forcado, carga congelando a contagem sem mudar o
+timing pos-release, projetil nascendo no `spawn_tick`, variante
+close/far com duracoes proprias e o tick extra do relogio no fim do
+hitstop (sprite avancava com a FSM congelada). Rode com
+`godot --headless --path . --script res://tests/test_frame_data_real.gd`.
 
 ## Harness de balanceamento IA x IA + fuzz
 

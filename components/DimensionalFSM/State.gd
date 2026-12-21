@@ -26,6 +26,8 @@ var input_buffer: Component
 @export var startup_frames: int = 3
 @export var active_frames: int = 0
 @export var recovery_frames: int = 0
+@export var active_frames_close: int = 0
+@export var recovery_frames_close: int = 0
 
 @export_group("Animação")
 @export var animation_name: String = ""
@@ -36,6 +38,8 @@ var input_buffer: Component
 # Frame onde a animação pausa se o jogador continuar segurando o botão de carga.
 # -1 = sem charge phase. Hadouken/Shoryuken/Tatsumaki/Joudan setam isso em _init().
 @export var charge_pause_frame: int = -1
+# Frame do relogio do golpe em que a pausa de carga engaja (etapa 2).
+@export var charge_pause_tick: int = 0
 
 @export_group("Close (opcional — se setado, usa proximity)")
 @export var anim_close: String = ""
@@ -82,12 +86,13 @@ var _charge_multiplier: float:
 
 func _apply_move_data() -> void:
 	if not move_data: return
-	for field in ["startup_frames","active_frames","recovery_frames","animation_name",
-		"recovery_state","charge_pause_frame","anim_close","offset_close","size_close",
+	for field in ["startup_frames","active_frames","recovery_frames",
+		"active_frames_close","recovery_frames_close","animation_name",
+		"recovery_state","charge_pause_frame","charge_pause_tick","anim_close","offset_close","size_close",
 		"anim_far","offset_far","size_far","hitbox_offset","hitbox_size","damage",
 		"hitstun","knockback","attack_level","can_cancel_self","spawn_marker_name",
 		"spawn_marker_alt","proj_speed","proj_speed_y","proj_damage","proj_hitstun",
-		"proj_knockback","recovery_time"]:
+		"proj_knockback","spawn_tick"]:
 		if field in self:
 			set(field, move_data.get(field))
 
@@ -168,8 +173,27 @@ func _on_active_end() -> void:
 func _on_recovered() -> void:
 	if attack: attack.default_on_recovered(self)
 
-func _should_end_on_anim_end() -> bool:
-	return true
+# True quando o relogio de frames do golpe deve congelar neste tick
+# (freeze de viagem do joudan: pose pausada enquanto avanca). A pausa
+# de carga congela por outro caminho (AttackStateBase/Projectile).
+func _clock_paused() -> bool:
+	return false
+
+# Relogio lido pela pausa de carga pra engajar no charge_pause_tick.
+# Default state_frames (shoryuken: fim pela fisica, sem relogio de
+# golpe); AttackStateBase/Projectile usam o relogio do golpe.
+func charge_clock_frames() -> int:
+	return state_frames
+
+# Hitstop acabou neste tick de fisica: o Fighter ainda esta congelado
+# neste frame, mas o HitstopComponent ja chamou anim_sprite.play() e o
+# sprite avanca no _process deste mesmo frame. Quando a animacao era o
+# relogio, esse avanco contava 1 tick a mais que a FSM por episodio de
+# hitstop — e, se a animacao estava pausada por carga/freeze, o play()
+# a despausava de vez (nada re-pausava). Estados com relogio de golpe
+# reproduzem isso aqui; os demais ignoram.
+func hitstop_resumed() -> void:
+	pass
 
 func _resolve_recovery_state() -> String:
 	return attack.default_resolve_recovery_state(self) if attack else "IdleState"

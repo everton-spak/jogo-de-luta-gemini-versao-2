@@ -38,6 +38,16 @@ func _physics_process(delta: float) -> void:
 			if anim_sprite:
 				anim_sprite.position.x = _base_sprite_x
 				anim_sprite.play()
+			# O Fighter ja rodou (congelado) neste tick de fisica, mas o
+			# sprite retomado avanca no _process deste frame: avisa o
+			# estado folha pra o relogio do golpe contar esse tick
+			# (determinismo etapa 2; ver State.hitstop_resumed).
+			if fighter:
+				var fsm = fighter.get_component("StateMachine")
+				if fsm:
+					var leaf = fsm.get_active_leaf()
+					if leaf:
+						leaf.hitstop_resumed()
 
 func is_stopped() -> bool:
 	return time_left > 0.0

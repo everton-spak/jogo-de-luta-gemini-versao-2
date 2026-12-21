@@ -35,11 +35,14 @@ func physics_update(delta: float) -> void:
 	if not _was_airborne:
 		return
 
-	# Quando começa a descer ou a animação termina, passa para Fall
-	var anim_done = anim and not anim.is_playing()
+	# Quando começa a descer, passa para Fall. Determinismo etapa 2:
+	# a animacao nao e mais relogio aqui — ela pausava no deslize e so
+	# terminaria depois do apice, entao quem sempre encerrou o golpe
+	# foi a fisica (deslize por distancia/parede + subida). O total
+	# nominal medido (48f/58f) esta nos .tres pra painel/validador.
 	var descending = fighter.velocity.y >= 0.0
 
-	if anim_done or descending:
+	if descending:
 		if fighter.is_on_floor():
 			transition_requested.emit("IdleState", {})
 		else:

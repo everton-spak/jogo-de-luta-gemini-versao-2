@@ -241,7 +241,7 @@ static func context_for(fighter: Node2D, target: Node2D) -> Dictionary:
 			if tattack and tattack.has_method("current_phase") else "none"
 		var in_recovery := phase == "recovery"
 		if tleaf and tleaf.get("_in_recovery") == true:
-			in_recovery = true # blast/hadouken no recovery_time pos-animacao
+			in_recovery = true # blast/hadouken na recovery pos-animacao (recovery_frames)
 		if tleaf and String(tleaf.get("type_dim")) == "shoryuken" \
 			and "Airborne" in ttags and target.velocity.y > 0.0:
 			in_recovery = true # flash/shoryuken descendo: janela de punish

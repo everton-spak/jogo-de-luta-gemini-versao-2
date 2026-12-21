@@ -3,9 +3,11 @@ extends AttackStateBase
 
 @export var velocity: float = 500.0
 @export var distance: float = 150.0
-# Frame onde a anim PAUSA (freeze pose) enquanto o personagem ainda avança.
-# Não afeta a distância — após atingir `distance`, a anim retoma e toca o resto.
-@export var travel_anim_frames: int = 3
+# Frame do relogio do golpe onde a pose congela (freeze) enquanto o
+# personagem ainda avanca. Medido do antigo frame 4 da animacao
+# (14fps): freeze engaja com o relogio em 18. Nao afeta a distancia:
+# apos atingir `distance`, a anim retoma e toca o resto.
+@export var travel_pause_clock: int = 18
 
 var _start_x: float = 0.0
 var _stopped: bool = false
@@ -30,8 +32,8 @@ func _on_launch() -> void:
 func _during_active(_delta: float) -> void:
 	if _stopped or not fighter: return
 
-	# Pausa a anim no travel_anim_frames (freeze pose), mas o personagem segue avançando.
-	if not _anim_paused and anim != null and anim.get_current_frame() >= travel_anim_frames:
+	# Pausa a anim no travel_pause_clock (freeze pose), mas o personagem segue avançando.
+	if not _anim_paused and anim != null and attack != null and attack.clock_elapsed() >= travel_pause_clock:
 		anim.pause()
 		_anim_paused = true
 
@@ -49,5 +51,8 @@ func _during_active(_delta: float) -> void:
 
 # Bloqueia o fim natural do active enquanto está avançando (anim paused).
 # Após _stopped=true, retorna true → state encerra quando a anim termina.
-func _should_end_on_anim_end() -> bool:
-	return _stopped
+# Relogio do golpe congela no freeze de viagem (pose pausada enquanto
+# avanca) e volta a contar quando para na distancia/parede — igual a
+# animacao fazia quando ela era o relogio. Total contado: 53f.
+func _clock_paused() -> bool:
+	return _anim_paused and not _stopped

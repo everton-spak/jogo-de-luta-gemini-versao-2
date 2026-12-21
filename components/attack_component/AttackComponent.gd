@@ -2,6 +2,21 @@ class_name AttackComponent
 extends Component
 
 # Executor do ciclo startup → active → recovery dos golpes.
+# Determinismo etapa 2: a duracao vem da contagem de frames dos .tres
+# (startup/active/recovery), nao da animacao (que virou so exibicao).
+# Dois contadores:
+# - _frames: ticks do ciclo, congelado enquanto a carga bloqueia o
+#   golpe (segurar o botao). Decide o launch (fim do startup).
+# - _clock: relogio do golpe, avanca todo tick em que a animacao
+#   avancaria: inclusive nos ticks de carga antes da animacao atingir
+#   o charge_pause_frame, e congela com a animacao pausada pela carga
+#   ou pelo freeze de viagem do joudan (_clock_paused). Decide o fim
+#   do active/recovery. E essa separacao que reproduz tick a tick a
+#   duracao antiga (animacao como relogio) com ou sem carga: segurar
+#   1 tick atrasa o launch mas nao o fim; segurar ate pausar congela
+#   os dois. Hitstop congela o Fighter, mas no tick em que expira o
+#   sprite retoma e avanca 1 tick a mais que a FSM (ver
+#   hitstop_resumed) — o relogio reproduz esse avanco.
 # Composição: o State detém os DADOS (animation_name, hitbox_offset, damage, ...);
 # o AttackComponent é UM nó compartilhado no Fighter que executa o ciclo e contém
 # a LÓGICA DEFAULT dos hooks (default_* abaixo). Os hooks do State (_on_launch,
@@ -17,9 +32,22 @@ var facing: Component
 # Em runtime sempre é um State; acessos a _state.xxx são duck-typed.
 var _state: Node = null
 var _frames: int = 0
+var _clock: int = 0
 var _launched: bool = false
 var _active_ended: bool = false
 var _recovered: bool = false
+# Frame data efetivo do golpe rodando (variante close/far resolvida
+# no begin). active/recovery base do .tres sao a variante far.
+var _variant: String = ""
+var _active_frames: int = 0
+var _recovery_frames: int = 0
+# Ultimo tick_blocked foi com a pausa de carga engajada (relogio
+# congelado pela carga). Lido no hitstop_resumed.
+var _charge_clock_paused: bool = false
+# Hitstop expirou com o relogio pausado (carga/freeze): o play() do
+# HitstopComponent despausava a animacao de vez, entao o relogio segue
+# avancando apesar da pausa ate ela acabar (release/stop).
+var _hitstop_clock_override: bool = false
 
 func _on_initialized() -> void:
 	hitbox = get_component("HitboxComponent")
@@ -32,9 +60,21 @@ func _on_initialized() -> void:
 func begin(state) -> void:
 	_state = state
 	_frames = 0
+	_clock = 0
 	_launched = false
 	_active_ended = false
 	_recovered = false
+	_variant = ""
+	_charge_clock_paused = false
+	_hitstop_clock_override = false
+	_active_frames = state.active_frames
+	_recovery_frames = state.recovery_frames
+	if state.anim_close != "":
+		var is_near = state.proximity and state.proximity.is_target_near
+		_variant = "close" if is_near else "far"
+		if is_near and state.active_frames_close > 0:
+			_active_frames = state.active_frames_close
+			_recovery_frames = state.recovery_frames_close
 
 	state._apply_enter_velocity()
 	state._select_and_play_animation()
@@ -46,49 +86,80 @@ func begin(state) -> void:
 func tick(delta: float) -> bool:
 	if _state == null:
 		return false
+	_charge_clock_paused = false
+	if not _state._clock_paused():
+		_hitstop_clock_override = false
 	_frames += 1
 
-	# Fase 1: startup
+	# Fase 1: startup (launch pelo contador do ciclo, _frames)
 	if not _launched:
 		_state._during_startup(delta)
+		_advance_clock()
 		if _frames >= _state.startup_frames:
 			_launched = true
 			_state._on_launch()
 		return false
 
-	# Fase 2: active
+	# Fase 2: active (fim pelo relogio do golpe, _clock). O hook roda
+	# antes do avanco do relogio: e ele que engaja o freeze de viagem
+	# do joudan no tick em que a pose pausa, e esse tick nao conta.
 	if not _active_ended:
 		_state._during_active(delta)
-		if _state.active_frames > 0 and _frames >= _state.startup_frames + _state.active_frames:
+		_advance_clock()
+		if _clock >= _state.startup_frames + _active_frames:
 			_active_ended = true
 			_state._on_active_end()
-			if _state.recovery_frames == 0:
+			if _recovery_frames == 0:
 				_recovered = true
 				_state._on_recovered()
 				return true
-			return false
-		# Fallback: active_frames=0 + animação tocada acabou → encerra active
-		if _state.active_frames == 0 and (_state.animation_name != "" or _state.anim_close != ""):
-			var s_anim = _state.anim
-			if s_anim and s_anim.has_method("is_playing") and not s_anim.is_playing():
-				if _state._should_end_on_anim_end():
-					_active_ended = true
-					_state._on_active_end()
-					if _state.recovery_frames == 0:
-						_recovered = true
-						_state._on_recovered()
-						return true
 		return false
 
 	# Fase 3: recovery
 	if not _recovered:
 		_state._during_recovery(delta)
-		if _state.recovery_frames > 0 and _frames >= _state.startup_frames + _state.active_frames + _state.recovery_frames:
+		_advance_clock()
+		if _clock >= _state.startup_frames + _active_frames + _recovery_frames:
 			_recovered = true
 			_state._on_recovered()
 			return true
 
 	return false
+
+# Tick em que a carga bloqueia o ciclo (botao segurado): _frames nao
+# avanca (launch espera o release), mas o relogio avanca enquanto a
+# animacao ainda nao pausou no charge_pause_frame — igual ao relogio
+# antigo, que era a propria animacao. clock_advances vem do
+# AttackStateBase (false quando a pausa de carga ja engajou).
+func tick_blocked(clock_advances: bool) -> void:
+	if _state == null:
+		return
+	_charge_clock_paused = not clock_advances
+	if clock_advances or _hitstop_clock_override:
+		_advance_clock()
+
+# Fim do hitstop (ver State.hitstop_resumed): o sprite avanca 1 tick
+# neste frame com a FSM ainda congelada, entao o relogio avanca junto.
+# Se o relogio estava pausado (carga engajada ou freeze de viagem), o
+# play() despausava a animacao de vez — o override mantem o relogio
+# avancando ate a pausa acabar, igual a animacao fazia. Se a animacao
+# ja tinha acabado quando o hitstop congelou a FSM (relogio no ultimo
+# tick), o play() a reiniciava do zero e o golpe durava uma animacao
+# inteira a mais, hitbox ativa incluida — o relogio reinicia junto.
+func hitstop_resumed() -> void:
+	if _state == null:
+		return
+	var total: int = _state.startup_frames + _active_frames + _recovery_frames
+	if total > 0 and _clock >= total - 1:
+		_clock = 1
+	else:
+		_clock += 1
+	if _charge_clock_paused or _state._clock_paused():
+		_hitstop_clock_override = true
+
+func _advance_clock() -> void:
+	if _hitstop_clock_override or not _state._clock_paused():
+		_clock += 1
 
 func end() -> void:
 	disable_hitbox()
@@ -110,6 +181,21 @@ func current_move_state() -> Node:
 
 func frames_elapsed() -> int:
 	return _frames if _state != null else 0
+
+# Relogio do golpe (congela na pausa de carga/viagem). E o frame que
+# o painel F11 mostra contra startup+active+recovery do .tres.
+func clock_elapsed() -> int:
+	return _clock if _state != null else 0
+
+# Frame data efetivo (variante close/far ja resolvida) pro painel.
+func current_variant() -> String:
+	return _variant
+
+func current_active_frames() -> int:
+	return _active_frames
+
+func current_recovery_frames() -> int:
+	return _recovery_frames
 
 # ==========================================
 # Lógica DEFAULT dos hooks do State.

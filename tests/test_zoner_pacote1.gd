@@ -19,14 +19,14 @@ func check(cond: bool, nome: String) -> void:
 func _init() -> void:
 	var leve = load("res://data/moves/zoner_blast_light.tres")
 	var pesado = load("res://data/moves/zoner_blast_heavy.tres")
-	check(leve != null and absf(leve.recovery_time - 0.26) < 0.001,
-		"blast leve recovery 0.26s (pacote 1)")
+	check(leve != null and leve.recovery_frames == 16,
+		"blast leve recovery 16f (0.26s do pacote 1, etapa 2)")
 	check(leve != null and leve.proj_speed == 480.0,
 		"blast leve velocidade 480 (pacote 1)")
 	check(leve != null and leve.proj_damage == 65,
 		"blast leve dano intacto (65, pacote 2)")
-	check(pesado != null and absf(pesado.recovery_time - 0.36) < 0.001,
-		"blast pesado recovery 0.36s (pacote 1)")
+	check(pesado != null and pesado.recovery_frames == 22,
+		"blast pesado recovery 22f (0.36s do pacote 1, etapa 2)")
 	check(pesado != null and pesado.proj_speed == 680.0,
 		"blast pesado velocidade 680 (pacote 1)")
 	check(pesado != null and pesado.proj_damage == 100,
@@ -42,7 +42,7 @@ func _init() -> void:
 	# Ritmo novo ainda e mais rapido que o hadouken do Balanced no
 	# pesado e comparavel no leve: trava a relacao documentada.
 	var had = load("res://data/moves/stand_hadouken_light.tres")
-	check(had != null and leve.recovery_time >= had.recovery_time,
+	check(had != null and leve.recovery_frames >= had.recovery_frames,
 		"blast leve nao recupera antes do hadouken leve do Balanced")
 
 	print("TESTE ZONER PACOTE 1: %d checagens, %d falhas" % [total, falhas])

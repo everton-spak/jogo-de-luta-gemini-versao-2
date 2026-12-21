@@ -7,6 +7,9 @@ extends AttackStateBase
 @export var dash_speed: float = 500.0
 
 func _init() -> void:
+	# Frame data real (etapa 2), medido: total 19f (anim de 18 ticks + 1).
+	# Sem .tres proprio; startup 3 + active 16 + recovery 0.
+	active_frames = 16
 	animation_name = "hybrid_dash"
 	damage = 70
 	hitstun = 0.30

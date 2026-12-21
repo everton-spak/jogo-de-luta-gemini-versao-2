@@ -9,6 +9,9 @@ extends AttackStateBase
 # já filtra o caso "longe" antes de chegar aqui, então só playamos animation_name.
 
 func _init() -> void:
+	# Frame data real (etapa 2), medido: total 31f (anim de 30 ticks + 1).
+	# Sem .tres proprio; startup 3 + active 28 + recovery 0.
+	active_frames = 28
 	animation_name = "super_throw_close"
 	hitbox_offset = Vector2(60, -80)
 	hitbox_size = Vector2(50, 50)

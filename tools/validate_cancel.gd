@@ -18,9 +18,9 @@ extends SceneTree
 #   - Nao ha campo de janela de cancel em frames: a janela e por fase
 #     (startup/active/recovery). Se um golpe declarar "cancel_window"
 #     {start,end}, o validador confere contra a duracao declarada.
-#   - active_frames/recovery_frames estao zerados nos .tres (duracao vem
-#     da animacao), entao a duracao total declarada nao fecha a janela;
-#     isso entra como nota, nao como erro.
+#   - Frame data real nos .tres desde a etapa 2 do determinismo
+#     (2026-12-21): active+recovery zerado em golpe folha e ERRO, e a
+#     variante close (anim_close) precisa de active_frames_close.
 #
 # Rode headless:
 #   godot --headless --path . --script res://tools/validate_cancel.gd
@@ -122,6 +122,17 @@ static func validate_data(config: Dictionary, moves: Array,
 				% [move_name, startup, active] + "recovery %d)" % recovery)
 		if startup == 0:
 			warnings.append("%s: startup_frames zerado" % move_name)
+		if active + recovery == 0:
+			errors.append("%s: active+recovery zerados (sem frame data "
+				% move_name + "real no .tres; etapa 2)")
+		if String(move.get("anim_close", "")) != "" \
+				and int(move.get("active_frames_close", 0)) <= 0:
+			errors.append("%s: variante close sem active_frames_close"
+				% move_name)
+		if int(move.get("active_frames_close", 0)) < 0 \
+				or int(move.get("recovery_frames_close", 0)) < 0:
+			errors.append("%s: frames da variante close negativos"
+				% move_name)
 		# Janela explicita (etapa 2): confere contra a duracao declarada.
 		if move.has("cancel_window"):
 			var window = move["cancel_window"]
@@ -204,18 +215,13 @@ static func validate_data(config: Dictionary, moves: Array,
 		if not bool(entry.get("exists", false)):
 			errors.append("%s: override aponta arquivo inexistente: %s"
 				% [label, String(entry.get("path", ""))])
+		elif entry.has("active_frames") \
+				and int(entry.get("active_frames", 0)) \
+				+ int(entry.get("recovery_frames", 0)) == 0:
+			errors.append("%s: override sem frame data real "
+				% label + "(active+recovery zerados)")
 
 	# --- Notas de limite do modelo ---
-	var zero_duration := 0
-	for move in moves:
-		if typeof(move) == TYPE_DICTIONARY \
-				and int(move.get("active_frames", 0)) == 0 \
-				and int(move.get("recovery_frames", 0)) == 0:
-			zero_duration += 1
-	if zero_duration > 0:
-		notes.append("%d golpe(s) com active/recovery zerados nos dados: "
-			% zero_duration + "duracao vem da animacao, janela em frames "
-			+ "nao e conferivel sem campo novo")
 	if not moves.any(func(m): return typeof(m) == TYPE_DICTIONARY \
 			and m.has("cancel_targets")):
 		notes.append("sem destinos de cancel declarados por golpe: destinos "
@@ -363,11 +369,21 @@ static func _collect_moves(node: Node, moves: Array) -> void:
 		if "active_frames" in node else 0
 	var recovery := int(node.get("recovery_frames")) \
 		if "recovery_frames" in node else 0
+	var anim_close := ""
+	var active_close := 0
+	var recovery_close := 0
 	if move_data != null:
 		can_self = bool(move_data.get("can_cancel_self"))
 		startup = int(move_data.get("startup_frames"))
 		active = int(move_data.get("active_frames"))
 		recovery = int(move_data.get("recovery_frames"))
+		anim_close = String(move_data.get("anim_close"))
+		active_close = int(move_data.get("active_frames_close"))
+		recovery_close = int(move_data.get("recovery_frames_close"))
+	elif "anim_close" in node:
+		anim_close = String(node.get("anim_close"))
+		active_close = int(node.get("active_frames_close"))
+		recovery_close = int(node.get("recovery_frames_close"))
 	var strength := String(node.get("strength_dim")) \
 		if "strength_dim" in node else ""
 	if strength == "" or strength == "any":
@@ -380,6 +396,9 @@ static func _collect_moves(node: Node, moves: Array) -> void:
 		"startup_frames": startup,
 		"active_frames": active,
 		"recovery_frames": recovery,
+		"anim_close": anim_close,
+		"active_frames_close": active_close,
+		"recovery_frames_close": recovery_close,
 		"move_data_path": String(move_data.resource_path) \
 			if move_data != null else "",
 	})
@@ -428,12 +447,18 @@ static func _collect_overrides() -> Array:
 			continue
 		for state_name in data.move_data_overrides.keys():
 			var path := String(data.move_data_overrides[state_name])
-			overrides.append({
+			var entry := {
 				"character": String(data.character_id),
 				"state": String(state_name),
 				"path": path,
 				"exists": FileAccess.file_exists(path),
-			})
+			}
+			if entry["exists"]:
+				var md = load(path)
+				if md != null:
+					entry["active_frames"] = int(md.get("active_frames"))
+					entry["recovery_frames"] = int(md.get("recovery_frames"))
+			overrides.append(entry)
 	return overrides
 
 static func validate_project() -> Dictionary:
