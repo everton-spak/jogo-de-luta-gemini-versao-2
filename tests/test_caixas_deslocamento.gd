@@ -26,13 +26,13 @@ var total := 0
 
 # golpe: [offset esperado, tamanho esperado, borda de alcance antiga]
 const CAIXAS := {
-	"air_heavy_punch": [Vector2(80, -143), Vector2(85, 72), 122.5],
-	"air_light_kick": [Vector2(82, -134), Vector2(90, 68), 127.0],
-	"air_heavy_kick": [Vector2(92, -63), Vector2(105, 74), 144.5],
-	"crouch_light_kick": [Vector2(105, 123), Vector2(90, 45), 150.0],
-	"crouch_heavy_kick": [Vector2(115, 111), Vector2(105, 48), 167.5],
-	"air_light_punch": [Vector2(78, -60), Vector2(65, 52), 110.5],
-	"crouch_heavy_punch": [Vector2(78, -130), Vector2(65, 52), 110.5],
+	"air_heavy_punch": [Vector2(123, -143), Vector2(136, 50), 191.0],
+	"air_light_kick": [Vector2(73, -134), Vector2(75, 227), 110.5],
+	"air_heavy_kick": [Vector2(115, -63), Vector2(125, 91), 177.5],
+	"crouch_light_kick": [Vector2(157, 123), Vector2(114, 66), 214.0],
+	"crouch_heavy_kick": [Vector2(154, 111), Vector2(125, 85), 216.5],
+	"air_light_punch": [Vector2(98, -60), Vector2(64, 91), 130.0],
+	"crouch_heavy_punch": [Vector2(137, -134), Vector2(47, 95), 160.5],
 }
 const GENERICA_OFFSET := Vector2(78, -104)
 const GENERICA_SIZE := Vector2(65, 52)
@@ -53,10 +53,10 @@ func _init() -> void:
 		check(dados.hitbox_offset == esperado[0],
 			"%s: offset %s" % [golpe, esperado[0]])
 		check(dados.hitbox_size == esperado[1],
-			"%s: tamanho inalterado %s" % [golpe, esperado[1]])
+			"%s: tamanho %s" % [golpe, esperado[1]])
 		var borda: float = dados.hitbox_offset.x + dados.hitbox_size.x / 2.0
 		check(is_equal_approx(borda, esperado[2]),
-			"%s: borda de alcance preservada (%.1f)" % [golpe, borda])
+			"%s: borda de alcance (%.1f)" % [golpe, borda])
 	for golpe in ["air_light_punch", "crouch_heavy_punch"]:
 		var dados = load("res://data/moves/%s.tres" % golpe)
 		check(not (dados.hitbox_offset == GENERICA_OFFSET

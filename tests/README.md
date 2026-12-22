@@ -248,3 +248,12 @@ ficavam abaixo do chao e nao acertavam oponente no chao. Rode com
 longe dos normais em pe apos a fase 2 das caixas (2026-12-22) e as
 bordas de alcance preservadas. Rode com
 `godot --headless --path . --script res://tests/test_caixas_fase2.gd`.
+
+## Caixas fase 3: alcance e janela ativa
+
+`test_caixas_fase3.gd` (22 checagens): trava caixa da referencia dos
+normais agachados/aereos, active publicado (x4 dos ticks da
+referencia, o mais perto da faixa 45-55% entre minimo/x1/x2/x4
+medidos) com total preservado, active perto/longe dos normais em pe
+e divekick/throw intactos (fase 4). Rode com
+`godot --headless --path . --script res://tests/test_caixas_fase3.gd`.

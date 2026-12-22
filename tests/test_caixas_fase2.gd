@@ -1,7 +1,7 @@
 extends SceneTree
-# Fase 2 das caixas (2026-12-22): normais em pe com centro Y e altura
-# da caixa de referencia convertida, mantendo largura e borda direita
-# de alcance atuais (leitura visual sem buff de alcance). HP perto tem
+# Fase 2 das caixas (2026-12-22), valores atualizados pela fase 3:
+# normais em pe com a caixa de referencia convertida inteira (centro,
+# tamanho e borda de alcance do sprite). HP perto tem
 # duas fases na referencia (frente e upper) e uma caixa so no jogo: o
 # centro -136 com altura 98 toca as duas fases.
 # Rode: godot --headless --path . --script res://tests/test_caixas_fase2.gd
@@ -11,14 +11,14 @@ var total := 0
 
 # golpe: [offset_close, size_close, borda_close, offset_far, size_far, borda_far]
 const CAIXAS := {
-	"stand_light_punch": [Vector2(70, -108), Vector2(45, 114), 92.5,
-		Vector2(90, -116), Vector2(60, 54), 120.0],
-	"stand_heavy_punch": [Vector2(78, -136), Vector2(70, 98), 113.0,
-		Vector2(105, -127), Vector2(85, 82), 147.5],
-	"stand_light_kick": [Vector2(75, 27), Vector2(65, 82), 107.5,
-		Vector2(98, 19), Vector2(85, 79), 140.5],
-	"stand_heavy_kick": [Vector2(82, -61), Vector2(75, 158), 119.5,
-		Vector2(115, -42), Vector2(95, 120), 162.5],
+	"stand_light_punch": [Vector2(101, -108), Vector2(42, 114), 122.0,
+		Vector2(141, -116), Vector2(100, 54), 191.0],
+	"stand_heavy_punch": [Vector2(133, -136), Vector2(50, 98), 158.0,
+		Vector2(162, -127), Vector2(103, 82), 213.5],
+	"stand_light_kick": [Vector2(168, 27), Vector2(92, 82), 214.0,
+		Vector2(111, 19), Vector2(105, 79), 163.5],
+	"stand_heavy_kick": [Vector2(155, -61), Vector2(67, 158), 188.5,
+		Vector2(211, -42), Vector2(144, 120), 283.0],
 }
 
 func check(cond: bool, nome: String) -> void:
@@ -40,6 +40,6 @@ func _init() -> void:
 		if dados != null:
 			check(is_equal_approx(dados.offset_close.x + dados.size_close.x / 2.0, e[2])
 				and is_equal_approx(dados.offset_far.x + dados.size_far.x / 2.0, e[5]),
-				"%s: bordas de alcance preservadas (%.1f/%.1f)" % [golpe, e[2], e[5]])
+				"%s: bordas de alcance da referencia (%.1f/%.1f)" % [golpe, e[2], e[5]])
 	print("TESTE CAIXAS FASE2: %d checagens, %d falhas" % [total, falhas])
 	quit(1 if falhas > 0 else 0)

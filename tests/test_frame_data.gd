@@ -38,9 +38,9 @@ func _init() -> void:
 	# --- Leitura do .tres ---
 	var lp = load("res://data/moves/stand_light_punch.tres")
 	check(lp != null and lp.startup_frames == 3, "stand_light_punch.tres startup 3")
-	check(lp.active_frames == 28 and lp.recovery_frames == 0,
-		"stand_light_punch.tres active 28 recovery 0 (total far 31f)")
-	check(lp.active_frames_close == 33 and lp.recovery_frames_close == 0,
+	check(lp.active_frames == 12 and lp.recovery_frames == 16,
+		"stand_light_punch.tres active 12 recovery 16 (total far 31f, fase 3)")
+	check(lp.active_frames_close == 12 and lp.recovery_frames_close == 21,
 		"stand_light_punch.tres variante close total 36f")
 	check(FrameDataScript.stun_frames(lp.hitstun) == 13, "hitstun do .tres = 13f")
 
@@ -84,7 +84,7 @@ func _init() -> void:
 	snap = mm.frame_data_snapshot()
 	check(not bool(snap["running"]) and String(snap["phase"]) == "done",
 		"golpe terminou e ficou no painel")
-	check(int(snap["active"]) == 28 and int(snap["total"]) == 31,
+	check(int(snap["active"]) == 12 and int(snap["total"]) == 31,
 		"active/total do .tres no painel (veio %d/%d)" % [int(snap["active"]), int(snap["total"])])
 	check(String(snap["variant"]) == "far", "painel mostra variante far")
 	check(not ("(anim)" in mm.frame_data_text()),
