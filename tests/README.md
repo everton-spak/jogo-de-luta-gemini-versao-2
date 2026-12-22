@@ -241,3 +241,10 @@ auditoria de referencia menos o deslocamento de exibicao do sprite
 por postura; com o deslocamento incluido, os chutes agachados
 ficavam abaixo do chao e nao acertavam oponente no chao. Rode com
 `godot --headless --path . --script res://tests/test_caixas_deslocamento.gd`.
+
+## Caixas fase 2: normais em pe
+
+`test_caixas_fase2.gd` (12 checagens): trava offset/tamanho perto e
+longe dos normais em pe apos a fase 2 das caixas (2026-12-22) e as
+bordas de alcance preservadas. Rode com
+`godot --headless --path . --script res://tests/test_caixas_fase2.gd`.

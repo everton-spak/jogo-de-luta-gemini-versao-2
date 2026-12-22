@@ -36,7 +36,7 @@ func _init() -> void:
 	check(copia != null and copia.offset_close == Vector2(99, -111)
 		and copia.size_close == Vector2(55, 44),
 		"copia temporaria tem offset/tamanho novos")
-	check(lp.offset_close == Vector2(70, -120) and lp.size_close == Vector2(45, 35),
+	check(lp.offset_close == Vector2(70, -108) and lp.size_close == Vector2(45, 114),
 		".tres real intacto apos gravar copia")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_path))
 
