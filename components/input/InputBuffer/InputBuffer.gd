@@ -1,6 +1,12 @@
 class_name InputBuffer
 extends Component
 
+# Prioridade de avaliacao dos moves declarada em dados (SunForce,
+# 2026-12-22): quem e testado primeiro nao depende mais da ordem dos
+# filhos na cena nem de excecoes forcadas no codigo.
+const PriorityDataScript := preload("res://data/priority/TransitionPriorityData.gd")
+const PRIORITY := preload("res://data/priority/transition_priority.tres")
+
 # Referências aos sub-componentes
 var history: InputHistoryComponent
 var interpreter: DirectionalInterpreterComponent
@@ -66,24 +72,17 @@ func check_special_moves(current_state_tags: Array[String] = []) -> Dictionary:
 	return result
 
 func _evaluate_moves_recursively(node_to_search: Node, tags: Array[String]) -> Dictionary:
-	# Prioriza os movimentos de pulo para permitir "Instant Air Attacks"
-	# (quando o jogador aperta Pulo + Soco no exato mesmo frame)
-	var move_list = node_to_search.get_children()
-	var ordered_list = []
-	
-	for child in move_list:
-		if child.name == "JumpMove" or child is JumpMove:
-			ordered_list.insert(0, child)
-		else:
-			ordered_list.append(child)
-	# Fase F: o flash do Zoner (charge Baixo -> Cima+chute) precisa vencer
-	# o JumpMove, senao Cima+chute sempre vira pulo. So dispara com a
-	# carga pronta, entao nao rouba pulos normais.
-	for child in ordered_list.duplicate():
-		if child.name == "ZonerFlashMove":
-			ordered_list.erase(child)
-			ordered_list.insert(0, child)
-			
+	# Ordem de avaliacao = prioridade declarada em
+	# data/priority/transition_priority.tres (move_order), reproduzindo
+	# a ordem efetiva anterior: ZonerFlashMove na frente (charge
+	# Baixo -> Cima+chute vence o pulo, senao sempre viraria pulo; so
+	# dispara com a carga pronta), JumpMove em seguida ("Instant Air
+	# Attacks": Pulo + Soco no mesmo frame), depois os motions na
+	# ordem declarada (623/ShoryukenMove antes de 236/HadoukenMove) e
+	# o resto. Reordenar filhos na cena nao muda mais quem vence.
+	var ordered_list = PriorityDataScript.ordered_nodes(
+		node_to_search.get_children(), PRIORITY.move_order)
+
 	for child in ordered_list:
 		# Se for um golpe (MoveComponent ou herdeiro)
 		if child is MoveComponent:

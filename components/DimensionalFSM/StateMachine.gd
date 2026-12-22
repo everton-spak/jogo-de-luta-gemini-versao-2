@@ -1,6 +1,12 @@
 class_name StateMachine
 extends State
 
+# Desempate do roteador declarado em dados (SunForce, 2026-12-22):
+# score dimensional igual entre irmaos vence quem vem primeiro em
+# state_order, nao quem foi registrado primeiro na cena.
+const PriorityDataScript := preload("res://data/priority/TransitionPriorityData.gd")
+const PRIORITY := preload("res://data/priority/transition_priority.tres")
+
 @export var initial_state_name: String
 var current_state: State
 var current_state_name: String = ""
@@ -54,8 +60,8 @@ func enter(payload: Dictionary = {}) -> void:
 		if sub_components.is_empty():
 			print("⚠️ [%s] Erro: sub_components está vazio! Os filhos não foram registrados." % name)
 		
-		for child_name in sub_components.keys():
-			var child = sub_components[child_name]
+		for child in _children_by_priority():
+			var child_name = child.name
 			var score = _calculate_match_score(child, query)
 			
 			# 3. Este print TEM que aparecer para os filhos DIRETOS (ex: AttackStateMachine)
@@ -115,10 +121,16 @@ func _calculate_match_score(node: State, query: Dictionary) -> int:
 		#print("📊 [Score] Nó: ", node.name, " | Pontuação: ", score, " para a Query: ", query)      
 	return score
 
+# Filhos na ordem de prioridade declarada (state_order): o desempate
+# de score igual e do primeiro da lista, independente da cena.
+func _children_by_priority() -> Array:
+	return PriorityDataScript.ordered_nodes(
+		sub_components.values(), PRIORITY.state_order)
+
 func _simulate_leaf_routing(query: Dictionary) -> State:
 	var best_child = null
 	var best_score = -1
-	for child in sub_components.values():
+	for child in _children_by_priority():
 		var score = _calculate_match_score(child, query)
 		if score > best_score:
 			best_score = score

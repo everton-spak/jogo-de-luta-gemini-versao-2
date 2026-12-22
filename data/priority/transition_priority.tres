@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="TransitionPriorityData" format=3]
+
+[ext_resource type="Script" path="res://data/priority/TransitionPriorityData.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_order = PackedStringArray("ZonerFlashMove", "JumpMove", "ShoryukenMove", "HadoukenMove", "JoudanMove", "TatsumakiMove", "DodgeMove", "MeterChargeMove", "ThrowMove", "DashMove", "WallJumpMove", "AirDashMove", "WallClingMove", "ZonerBlastMove", "NormalMoves", "CrouchMove")
+state_order = PackedStringArray("MovementStateMachine", "StandMovement", "IdleState", "WalkState", "DashState", "RunState", "DodgeState", "MeterChargeState", "AirMovement", "JumpState", "FallState", "AirDashState", "WallClingState", "WallJumpState", "CrouchMovement", "CrouchState", "AttackStateMachine", "StandAttack", "StandLightPunch", "StandLightKick", "StandHeavyPunch", "StandHeavyKick", "StandHadoukenHeavy", "StandHadoukenLight", "StandJoudanHeavy", "StandJoudanLight", "StandTatsumakiHeavy", "StandTatsumakiLight", "AirAttack", "AirLightPunch", "AirLightKick", "AirHeavyPunch", "AirHeavyKick", "AirHadoukenHeavy", "AirHadoukenLight", "AirDivekickHeavy", "AirDivekickLight", "AirTatsumakiHeavy", "AirTatsumakiLight", "CrouchAttack", "CrouchLightPunch", "CrouchLightKick", "CrouchHeavyPunch", "CrouchHeavyKick", "CrouchHadoukenLight", "CrouchHadoukenHeavy", "CrouchTatsumakiLight", "CrouchTatsumakiHeavy", "ShoryukenFSM", "ShoryukenHeavy", "ShoryukenLight", "HybridDashState", "SuperThrowState", "NormalThrowState", "HurtFSM", "HurtState", "BlockState", "KOState", "AirHurtState", "ThrownState", "ThrowTechState", "DizzyState", "GuardBrokenState", "WallSplatState", "KnockdownFSM", "KnockdownState", "GroundedState", "WakeupState")

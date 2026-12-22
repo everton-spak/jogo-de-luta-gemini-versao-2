@@ -213,3 +213,18 @@ ao trocar de dispositivo, rodape/painel do HUD rotulam o controle e
 navegar na selecao pelo botao ligado a esquerda/direita funciona.
 Rode com
 `godot --headless --path . --script res://tests/test_prompts_dinamicos.gd`.
+
+## Prioridade de transicao declarada em dados
+
+`test_prioridade_transicao.gd` (21 checagens): a ordem de avaliacao
+dos moves e o desempate do roteador dimensional moram em
+`data/priority/transition_priority.tres` (ideia do SunForce,
+2026-12-22), reproduzindo a ordem efetiva anterior (ZonerFlashMove,
+JumpMove, 623 antes de 236, compostos antes dos normais; 68 estados
+na ordem anterior). O teste trava essa ordem, prova que reordenar a
+entrada nao muda quem vence, que nome nao declarado cai pro fim sem
+travar, e confere o validador `tools/validate_priority.gd`
+(faltando/duplicado/desconhecido = erro; empate dimensional entre
+irmaos = nota com o desempate declarado; projeto real sem erros,
+16 moves e 68 estados). Rode com
+`godot --headless --path . --script res://tests/test_prioridade_transicao.gd`.
