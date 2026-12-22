@@ -196,3 +196,20 @@ máquinas diferentes não é provado aqui (NAT/port forwarding e
 jitter real ficam pra teste em duas máquinas). Rode com
 `--fixed-fps`:
 `godot --headless --fixed-fps 60 --path . --script res://tests/test_rollback.gd`.
+
+## Prompts dinamicos por dispositivo
+
+`test_prompts_dinamicos.gd` (29 checagens): prompts do P1 lendo o
+binding real do rebinding F12 (`components/input/InputPrompts.gd`,
+ideia do DARKLINGS). Remapear muda o prompt na linha do rodape, no
+painel de comandos F2 e na linha de botoes dos Combo Trials; apertar
+botao/eixo de controle troca o ultimo dispositivo e o rotulo, com
+fallback prefixado pro binding real quando ele e do outro
+dispositivo ("Teclado: Q" / "Controle: Botao X (2)"); eco de
+teclado, soltar botao e eixo na zona morta nao trocam; acao sem
+binding mostra "(sem tecla/botao)". Integracao: banner de selecao
+mostra esquerda/direita remapeados (H/J do online fixos), redesenha
+ao trocar de dispositivo, rodape/painel do HUD rotulam o controle e
+navegar na selecao pelo botao ligado a esquerda/direita funciona.
+Rode com
+`godot --headless --path . --script res://tests/test_prompts_dinamicos.gd`.

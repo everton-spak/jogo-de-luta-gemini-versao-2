@@ -159,11 +159,42 @@ static func load_bindings(path: String = DEFAULT_PATH) -> bool:
 	return applied
 
 
+# Nome legivel do botao de controle (rotulo generico tipo Xbox; o
+# numero fica junto pra nao confundir controles com outro layout).
+static func joy_button_name(code: int) -> String:
+	match code:
+		JOY_BUTTON_A: return "Botao A"
+		JOY_BUTTON_B: return "Botao B"
+		JOY_BUTTON_X: return "Botao X"
+		JOY_BUTTON_Y: return "Botao Y"
+		JOY_BUTTON_BACK: return "Botao Back"
+		JOY_BUTTON_GUIDE: return "Botao Guide"
+		JOY_BUTTON_START: return "Botao Start"
+		JOY_BUTTON_LEFT_STICK: return "Botao L3"
+		JOY_BUTTON_RIGHT_STICK: return "Botao R3"
+		JOY_BUTTON_LEFT_SHOULDER: return "Botao LB"
+		JOY_BUTTON_RIGHT_SHOULDER: return "Botao RB"
+		JOY_BUTTON_DPAD_UP: return "Direcional cima"
+		JOY_BUTTON_DPAD_DOWN: return "Direcional baixo"
+		JOY_BUTTON_DPAD_LEFT: return "Direcional esquerda"
+		JOY_BUTTON_DPAD_RIGHT: return "Direcional direita"
+		_: return "Botao %d" % code
+
+
 static func binding_name(binding: Dictionary) -> String:
 	if binding.is_empty():
 		return "(sem tecla)"
 	if String(binding.get("type", "")) == "joy":
-		return "Gamepad botao %d" % int(binding.get("code", 0))
+		var code := int(binding.get("code", 0))
+		return "Gamepad %s (%d)" % [joy_button_name(code), code]
 	var code := int(binding.get("code", 0))
+	match code:
+		KEY_LEFT: return "Seta esquerda"
+		KEY_RIGHT: return "Seta direita"
+		KEY_UP: return "Seta cima"
+		KEY_DOWN: return "Seta baixo"
+		KEY_SPACE: return "Espaco"
+		KEY_ENTER, KEY_KP_ENTER: return "Enter"
+		KEY_ESCAPE: return "Esc"
 	var nome := OS.get_keycode_string(code as Key)
 	return nome if nome != "" else "Tecla %d" % code

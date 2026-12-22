@@ -4,6 +4,7 @@ extends Node
 # Preload explicito: classe nova nao entra no cache global ate reimportar.
 const FrameDataScript := preload("res://components/ui/FrameData.gd")
 const KeyBindingsScript := preload("res://components/input/KeyBindings.gd")
+const InputPromptsScript := preload("res://components/input/InputPrompts.gd")
 const BoxAuthoringScript := preload("res://components/ui/BoxAuthoring.gd")
 const OnlineMatchScript := preload("res://components/game/OnlineMatch.gd")
 const RollbackSessionScript := preload("res://components/game/RollbackSession.gd")
@@ -18,6 +19,9 @@ signal combo_trials_changed(checklist_text: String, visible: bool)
 signal frame_data_changed(snapshot: Dictionary, visible: bool)
 signal key_bindings_changed(panel_text: String, visible: bool)
 signal box_authoring_changed(panel_text: String, visible: bool)
+# Prompts dinamicos (DARKLINGS): ultimo dispositivo usado ou binding
+# remapeado mudou; HUD redesenha ajuda/rodape com os prompts novos.
+signal prompts_changed(device: String)
 
 enum Phase {
 	SELECT,
@@ -104,6 +108,8 @@ var bindings_open: bool = false
 var bindings_cursor: int = 0
 var bindings_capturing: bool = false
 var bindings_message: String = ""
+# Ultimo dispositivo usado (teclado/controle) pros prompts dinamicos.
+var prompt_device: String = "key"
 
 # Autoria visual de hitbox/hurtbox no treino (B liga/desliga, ideia do
 # Fxll3n/FightEngine). Congela o jogo, mostra as caixas sobre o sprite do
@@ -209,7 +215,52 @@ func _connect_fighter_signals() -> void:
 			and not cancel1.hit_confirmed.is_connected(on_trial_hit):
 		cancel1.hit_confirmed.connect(on_trial_hit)
 
+# Prompts dinamicos: registra o dispositivo do evento e, se mudou,
+# redesenha as superficies visiveis (banner de selecao, painel F12,
+# checklist de trials) e avisa o HUD. So exibicao.
+func note_prompt_event(event: InputEvent) -> bool:
+	if not InputPromptsScript.note_event(event):
+		return false
+	prompt_device = InputPromptsScript.last_device()
+	prompts_changed.emit(prompt_device)
+	if bindings_open:
+		_emit_bindings_panel()
+	elif phase == Phase.SELECT:
+		_show_select_banner()
+	if trials_enabled:
+		_emit_trial_checklist()
+	return true
+
+
+func _notify_prompts_changed() -> void:
+	prompt_device = InputPromptsScript.last_device()
+	prompts_changed.emit(prompt_device)
+	if trials_enabled:
+		_emit_trial_checklist()
+
+
+# Selecao navega pelo binding real de esquerda/direita (prompt da
+# tela) e tambem pelo legado A/D e setas.
+func _is_select_left(event: InputEvent) -> bool:
+	if event.is_echo():
+		return false
+	if event.is_action_pressed("p1_left"):
+		return true
+	return event is InputEventKey and event.pressed \
+		and (event as InputEventKey).physical_keycode in [KEY_A, KEY_LEFT]
+
+
+func _is_select_right(event: InputEvent) -> bool:
+	if event.is_echo():
+		return false
+	if event.is_action_pressed("p1_right"):
+		return true
+	return event is InputEventKey and event.pressed \
+		and (event as InputEventKey).physical_keycode in [KEY_D, KEY_RIGHT]
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	note_prompt_event(event)
 	# Painel de rebinding aberto: captura tudo (tecla ou botao de gamepad).
 	if bindings_open:
 		_handle_bindings_input(event)
@@ -217,6 +268,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if box_authoring_enabled and event is InputEventKey and event.pressed and not event.echo:
 		_handle_box_authoring_input(event as InputEventKey)
 		return
+	# Selecao pelo binding remapeado (inclusive botao de controle).
+	if phase == Phase.SELECT and not online_active:
+		if _is_select_left(event):
+			select_character(p1_character_index - 1)
+			return
+		if _is_select_right(event):
+			select_character(p1_character_index + 1)
+			return
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var key := (event as InputEventKey).physical_keycode
@@ -229,10 +288,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_online.disconnect_match("online cancelado")
 			_show_select_banner()
 			return
-		if phase == Phase.SELECT and key in [KEY_A, KEY_LEFT]:
-			select_character(p1_character_index - 1)
-		elif phase == Phase.SELECT and key in [KEY_D, KEY_RIGHT]:
-			select_character(p1_character_index + 1)
 		return
 	if phase == Phase.SELECT and key == KEY_H and _online:
 		_online.host_from_config()
@@ -242,11 +297,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if phase == Phase.SELECT and key == KEY_F12:
 		set_bindings_open(true)
-	if phase == Phase.SELECT and key in [KEY_A, KEY_LEFT]:
-		select_character(p1_character_index - 1)
-	elif phase == Phase.SELECT and key in [KEY_D, KEY_RIGHT]:
-		select_character(p1_character_index + 1)
-	elif phase == Phase.SELECT and key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+	if phase == Phase.SELECT and key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 		confirm_selection()
 	elif key == KEY_F8 and not training_mode:
 		_sequence_token += 1
@@ -304,12 +355,15 @@ func set_bindings_open(open: bool) -> void:
 	if bindings_open:
 		bindings_message = ""
 	_emit_bindings_panel()
+	_notify_prompts_changed()
+	if not bindings_open and phase == Phase.SELECT:
+		_show_select_banner()
 
 func _emit_bindings_panel() -> void:
 	key_bindings_changed.emit(bindings_panel_text(), bindings_open)
 
 func bindings_panel_text() -> String:
-	var linhas: Array[String] = ["REMAPEAR CONTROLES (P1)", ""]
+	var linhas: Array[String] = ["REMAPEAR CONTROLES (P1)", "Ultimo dispositivo: %s" % InputPromptsScript.device_label(prompt_device), ""]
 	var actions: Array = KeyBindingsScript.ACTIONS
 	for i in actions.size():
 		var action: String = actions[i]
@@ -358,6 +412,7 @@ func _handle_bindings_input(event: InputEvent) -> void:
 			KeyBindingsScript.restore_defaults()
 			KeyBindingsScript.save_bindings()
 			bindings_message = "Padrao restaurado e salvo."
+			_notify_prompts_changed()
 		KEY_ESCAPE, KEY_F12:
 			set_bindings_open(false)
 			get_viewport().set_input_as_handled()
@@ -424,8 +479,13 @@ func _show_select_banner() -> void:
 		return
 	var p1_nome: String = _characters[p1_character_index].display_name
 	var p2_nome: String = _characters[p2_character_index()].display_name
+	# Esquerda/direita sao os prompts do binding real; ENTER, H/J
+	# (online) e F1/F12 sao teclas fixas de menu, nao remapeaveis.
 	banner_requested.emit("JOGO DE LUTA",
-		"P1: %s  vs  %s  |  A/D escolhe, ENTER luta, H host online, J entrar online, F1 treino, F12 controles" % [p1_nome, p2_nome],
+		"P1: %s  vs  %s  |  %s/%s escolhe, ENTER luta, H host online, J entrar online, F1 treino, F12 controles" % [
+			p1_nome, p2_nome,
+			InputPromptsScript.prompt_for("p1_left", prompt_device),
+			InputPromptsScript.prompt_for("p1_right", prompt_device)],
 		Color(1.0, 0.85, 0.25), 999.0)
 
 func select_character(index: int) -> void:
@@ -1350,6 +1410,7 @@ func trial_checklist_text() -> String:
 		elif i == trial_step:
 			mark = "[>]"
 		lines.append("%s %s" % [mark, t.step_labels[i]])
+	lines.append(InputPromptsScript.buttons_prompt_line(prompt_device))
 	lines.append("F9 desliga | F10 pula | F3 reseta")
 	return "\n".join(lines)
 

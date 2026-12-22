@@ -1,6 +1,8 @@
 class_name FightHUD
 extends CanvasLayer
 
+const InputPromptsScript := preload("res://components/input/InputPrompts.gd")
+
 @export var match_manager: MatchManager
 @export var fighter_p1: Fighter
 @export var fighter_p2: Fighter
@@ -41,6 +43,8 @@ var _p2_combo_dmg: Label
 var _p2_combo_fade_timer: float = 0.0
 
 var _controls_panel: PanelContainer
+var _controls_rtl: RichTextLabel
+var _prompt_label: Label
 var _training_badge: Label
 var _trials_panel: PanelContainer
 var _trials_label: Label
@@ -66,9 +70,27 @@ func _ready() -> void:
 	_sync_all_bars()
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Prompts dinamicos: ultimo dispositivo usado redesenha ajuda e
+	# rodape ao vivo (o MatchManager tambem registra; aqui garante a
+	# superficie do HUD mesmo se ele processar o evento primeiro).
+	InputPromptsScript.note_event(event)
 	if event is InputEventKey and event.pressed and not event.echo:
 		if (event as InputEventKey).physical_keycode == KEY_F2 and _controls_panel:
+			_refresh_prompts()
 			_controls_panel.visible = not _controls_panel.visible
+	elif (event is InputEventJoypadButton and event.pressed) \
+			or (event is InputEventKey and event.pressed and not event.echo):
+		_refresh_prompts()
+
+
+# Redesenha os prompts do P1 (rodape + painel de comandos F2) a
+# partir do binding real e do ultimo dispositivo usado.
+func _refresh_prompts() -> void:
+	var device: String = InputPromptsScript.last_device()
+	if _prompt_label:
+		_prompt_label.text = InputPromptsScript.p1_prompt_line(device)
+	if _controls_rtl:
+		_controls_rtl.text = _controls_text(device)
 
 func _resolve_refs() -> void:
 	var root := get_parent()
@@ -96,6 +118,8 @@ func _connect_signals() -> void:
 		match_manager.frame_data_changed.connect(_on_frame_data_changed)
 		match_manager.key_bindings_changed.connect(_on_key_bindings_changed)
 		match_manager.box_authoring_changed.connect(_on_box_authoring_changed)
+		match_manager.prompts_changed.connect(_on_prompts_changed)
+	_refresh_prompts()
 
 	var h1 := fighter_p1.get_component("HealthComponent") as HealthComponent if fighter_p1 else null
 	if h1:
@@ -246,6 +270,10 @@ func _on_key_bindings_changed(panel_text: String, visible_panel: bool) -> void:
 		_bindings_panel.visible = visible_panel
 	if _bindings_label:
 		_bindings_label.text = panel_text
+
+func _on_prompts_changed(_device: String) -> void:
+	_refresh_prompts()
+
 
 func _on_box_authoring_changed(panel_text: String, visible_panel: bool) -> void:
 	if _box_panel:
@@ -505,6 +533,13 @@ func _build_ui() -> void:
 	_p2_meter_bar = _make_bar(Vector2(1440, 1004), Vector2(420, 22), Color(0.07, 0.08, 0.14, 0.92), Color(0.52, 0.35, 1.0), ProgressBar.FILL_END_TO_BEGIN, true)
 	root.add_child(_p2_meter_bar)
 
+	# --- PROMPTS DINAMICOS DO P1 (binding real, ultimo dispositivo) ---
+	_prompt_label = _make_label("", 16, Color(0.75, 0.92, 1.0, 0.95), HORIZONTAL_ALIGNMENT_CENTER)
+	_prompt_label.position = Vector2(260, 946)
+	_prompt_label.size = Vector2(1400, 26)
+	root.add_child(_prompt_label)
+	_refresh_prompts()
+
 	# --- ATALHOS NO RODAPÉ ---
 	var hint := _make_label("F1: Modo Treino  |  F2: Comandos  |  F12: Remapear controles (na selecao)  |  R: Reiniciar Partida", 15, Color(0.85, 0.88, 0.95, 0.85), HORIZONTAL_ALIGNMENT_CENTER)
 	hint.position = Vector2(560, 1044)
@@ -660,11 +695,18 @@ func _build_controls_panel() -> PanelContainer:
 	panel.add_theme_stylebox_override("panel", st)
 
 	var rtl := RichTextLabel.new()
+	_controls_rtl = rtl
 	rtl.bbcode_enabled = true
 	rtl.add_theme_font_size_override("normal_font_size", 18)
-	rtl.text = """[center][b][color=#ffd24c]GUIA DE COMANDOS (Pressione F2 para fechar)[/color][/b][/center]
+	rtl.text = _controls_text(InputPromptsScript.last_device())
+	panel.add_child(rtl)
+	return panel
 
-[b][color=#66ccff]CONTROLES P1:[/color][/b]  Setas (Mover / Pular / Agachar)  |  [b]A[/b]: Soco Fraco (LP)  |  [b]D[/b]: Soco Forte (HP)  |  [b]S[/b]: Chute Fraco (LK)  |  [b]Z[/b]: Chute Forte (HK)
+
+func _controls_text(device: String) -> String:
+	return """[center][b][color=#ffd24c]GUIA DE COMANDOS (Pressione F2 para fechar)[/color][/b][/center]
+
+%s
 [b][color=#88ddff]CONTROLES P2:[/color][/b]  J I K L ou Numpad 4 8 2 6  |  [b]U/Num7[/b]: LP  |  [b]O/Num9[/b]: HP  |  [b]M/Num1[/b]: LK  |  [b]P/Num3[/b]: HK
 
 [b][color=#ffd24c]SISTEMA DE MOVIMENTAÇÃO KOF:[/color][/b]
@@ -680,6 +722,4 @@ func _build_controls_panel() -> PanelContainer:
 • [b]Shoryuken (Anti-aéreo invencível):[/b] → ↓ ↘ + Soco
 • [b]Tatsumaki:[/b] ↓ ↙ ← + Chute (Chão, Agachado ou Ar)
 • [b]Joudan / Divekick:[/b] ↓ ↘ → + Chute (Chão: avanço com Wall Splat no canto | Ar: Divekick)
-• [b]Gatling Combos:[/b] LP → LP → HP/HK → Especial"""
-	panel.add_child(rtl)
-	return panel
+• [b]Gatling Combos:[/b] LP → LP → HP/HK → Especial""" % InputPromptsScript.p1_controls_bbcode(device)
