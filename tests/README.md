@@ -228,3 +228,16 @@ travar, e confere o validador `tools/validate_priority.gd`
 irmaos = nota com o desempate declarado; projeto real sem erros,
 16 moves e 68 estados). Rode com
 `godot --headless --path . --script res://tests/test_prioridade_transicao.gd`.
+
+## Caixas: correcao dos deslocamentos obvios
+
+`test_caixas_deslocamento.gd` (32 checagens): trava offset/tamanho
+das hitboxes corrigidas em 2026-12-22 (HP/LK/HK aereos sobem para o
+membro, LK/HK agachados descem para o pe/perna, HP agachado e LP
+aereo com caixa propria no lugar da generica do `MoveData`), a borda
+de alcance preservada em todos e a sobreposicao dos chutes agachados
+com a hurtbox de quem esta no chao. Os centros finais sao os da
+auditoria de referencia menos o deslocamento de exibicao do sprite
+por postura; com o deslocamento incluido, os chutes agachados
+ficavam abaixo do chao e nao acertavam oponente no chao. Rode com
+`godot --headless --path . --script res://tests/test_caixas_deslocamento.gd`.
