@@ -257,3 +257,12 @@ referencia, o mais perto da faixa 45-55% entre minimo/x1/x2/x4
 medidos) com total preservado, active perto/longe dos normais em pe
 e divekick/throw intactos (fase 4). Rode com
 `godot --headless --path . --script res://tests/test_caixas_fase3.gd`.
+
+## Caixas fase 5: hurtbox por postura
+
+`test_caixas_fase5.gd` (19 checagens): trava hurtbox em pe/agachada/
+aerea da fase 5 (2026-12-22), largura em pe preservada (fase 4),
+corpo/pushbox intacto, fundo no chao, sweep/LK agachado sobrepondo
+hurtbox em pe e agachada, jump-in HP/LK aereo a +50px acertando
+defensor em pe e nao agachado, e divekick/throw intactos. Rode com
+`godot --headless --path . --script res://tests/test_caixas_fase5.gd`.

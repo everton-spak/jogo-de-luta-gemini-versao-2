@@ -1487,6 +1487,12 @@ crouch_size = Vector2(125, 182)
 crouch_pos = Vector2(0, 39)
 air_size = Vector2(104, 260)
 air_pos = Vector2(0, 0)
+hurt_stand_size = Vector2(125, 314)
+hurt_stand_pos = Vector2(0, -27)
+hurt_crouch_size = Vector2(125, 197.75)
+hurt_crouch_pos = Vector2(0, 31.125)
+hurt_air_size = Vector2(144, 265)
+hurt_air_pos = Vector2(0, -89.75)
 metadata/_custom_type_script = "uid://cp8m2r3n9xkb4"
 
 [node name="ProjectileSpawnerComponent" type="Node" parent="Component" unique_id=168000002]

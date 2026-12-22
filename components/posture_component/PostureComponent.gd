@@ -26,6 +26,19 @@ const SimPhysicsScript := preload("res://components/game/SimPhysics.gd")
 @export var air_size: Vector2 = Vector2(60, 100)
 @export var air_pos: Vector2 = Vector2(0, -50)
 
+# Hurtbox por postura (fase 5 das caixas, 2026-12-22): geometria
+# propria, desacoplada do corpo/pushbox acima — mudar a hurtbox nao
+# pode mudar chao, parede nem empurrao entre lutadores. Valores na
+# cena (player.tscn) alinhados a referencia visual convertida, com
+# fundo limitado ao chao (y=130 na origem) e centro x=0 simetrico.
+@export_group("Hurtbox")
+@export var hurt_stand_size: Vector2 = Vector2(60, 120)
+@export var hurt_stand_pos: Vector2 = Vector2(0, -60)
+@export var hurt_crouch_size: Vector2 = Vector2(60, 70)
+@export var hurt_crouch_pos: Vector2 = Vector2(0, -35)
+@export var hurt_air_size: Vector2 = Vector2(60, 100)
+@export var hurt_air_pos: Vector2 = Vector2(0, -50)
+
 @export_group("Sprite")
 # Ajuste fino do Y do sprite aplicado SEMPRE ao trocar de postura (não muda o offset base).
 @export var sprite_y_adjustment: float = 0.0
@@ -34,6 +47,8 @@ const SimPhysicsScript := preload("res://components/game/SimPhysics.gd")
 var current_posture: String = "stand"
 var current_size: Vector2 = Vector2.ZERO
 var current_pos: Vector2 = Vector2.ZERO
+var current_hurt_size: Vector2 = Vector2.ZERO
+var current_hurt_pos: Vector2 = Vector2.ZERO
 
 var sprite: AnimatedSprite2D
 # Diferença sprite-corpo capturada no início; aplicada como offset constante.
@@ -57,27 +72,37 @@ func apply(posture: String) -> void:
 		return
 	var target_size: Vector2
 	var target_pos: Vector2
+	var hurt_size: Vector2
+	var hurt_pos: Vector2
 	match posture:
 		"crouch":
 			target_size = crouch_size
 			target_pos = crouch_pos
+			hurt_size = hurt_crouch_size
+			hurt_pos = hurt_crouch_pos
 		"air":
 			target_size = air_size
 			target_pos = air_pos
+			hurt_size = hurt_air_size
+			hurt_pos = hurt_air_pos
 		_:
 			posture = "stand"
 			target_size = stand_size
 			target_pos = stand_pos
+			hurt_size = hurt_stand_size
+			hurt_pos = hurt_stand_pos
 	current_posture = posture
 	current_size = target_size
 	current_pos = target_pos
+	current_hurt_size = hurt_size
+	current_hurt_pos = hurt_pos
 
 	fighter.body_size_fixed = SimPhysicsScript.vec_to_fixed(target_size)
 	fighter.body_offset_fixed = SimPhysicsScript.vec_to_fixed(target_pos)
 	var hurt = get_component("HurtboxComponent")
 	if hurt:
-		hurt.box_offset = target_pos
-		hurt.box_size = target_size
+		hurt.box_offset = hurt_pos
+		hurt.box_size = hurt_size
 	var throw_box = get_component("ThrowHurtboxComponent")
 	if throw_box:
 		throw_box.box_offset = target_pos
