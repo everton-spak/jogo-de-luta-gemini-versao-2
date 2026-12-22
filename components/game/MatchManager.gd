@@ -5,6 +5,8 @@ extends Node
 const FrameDataScript := preload("res://components/ui/FrameData.gd")
 const KeyBindingsScript := preload("res://components/input/KeyBindings.gd")
 const BoxAuthoringScript := preload("res://components/ui/BoxAuthoring.gd")
+const OnlineMatchScript := preload("res://components/game/OnlineMatch.gd")
+const RollbackSessionScript := preload("res://components/game/RollbackSession.gd")
 
 signal phase_changed(new_phase: String)
 signal round_started(round_number: int)
@@ -37,6 +39,11 @@ var current_round: int = 1
 var p1_wins: int = 0
 var p2_wins: int = 0
 var training_mode: bool = false
+# Online 1v1 (etapa 5): durante a partida online as teclas de
+# treino/IA/selecao ficam bloqueadas (mudariam a simulacao de um
+# lado so); so Esc sai. Quem dirige e o OnlineMatch.
+var online_active: bool = false
+var _online = null
 
 # Fase F: selecao de personagem (menu titulo simples no banner).
 # P1 escolhe com A/D ou setas e confirma com Enter; o oponente fica com
@@ -159,6 +166,10 @@ func _ready() -> void:
 	_box_overlay = BoxAuthoringScript.new()
 	_box_overlay.z_index = 90
 	get_parent().add_child.call_deferred(_box_overlay)
+	_online = OnlineMatchScript.new()
+	_online.name = "OnlineMatch"
+	_online.setup(self)
+	get_parent().add_child.call_deferred(_online)
 	_load_characters()
 	_apply_selected_characters()
 	_enter_select()
@@ -209,6 +220,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var key := (event as InputEventKey).physical_keycode
+	if online_active:
+		if key == KEY_ESCAPE and _online:
+			_online.disconnect_match("voce saiu da partida online")
+		return
+	if _online and _online.is_busy():
+		if key == KEY_ESCAPE:
+			_online.disconnect_match("online cancelado")
+			_show_select_banner()
+			return
+		if phase == Phase.SELECT and key in [KEY_A, KEY_LEFT]:
+			select_character(p1_character_index - 1)
+		elif phase == Phase.SELECT and key in [KEY_D, KEY_RIGHT]:
+			select_character(p1_character_index + 1)
+		return
+	if phase == Phase.SELECT and key == KEY_H and _online:
+		_online.host_from_config()
+		return
+	if phase == Phase.SELECT and key == KEY_J and _online:
+		_online.join_from_config()
+		return
 	if phase == Phase.SELECT and key == KEY_F12:
 		set_bindings_open(true)
 	if phase == Phase.SELECT and key in [KEY_A, KEY_LEFT]:
@@ -394,7 +425,7 @@ func _show_select_banner() -> void:
 	var p1_nome: String = _characters[p1_character_index].display_name
 	var p2_nome: String = _characters[p2_character_index()].display_name
 	banner_requested.emit("JOGO DE LUTA",
-		"P1: %s  vs  %s  |  A/D escolhe, ENTER luta, F1 treino, F12 controles" % [p1_nome, p2_nome],
+		"P1: %s  vs  %s  |  A/D escolhe, ENTER luta, H host online, J entrar online, F1 treino, F12 controles" % [p1_nome, p2_nome],
 		Color(1.0, 0.85, 0.25), 999.0)
 
 func select_character(index: int) -> void:
@@ -444,6 +475,49 @@ func set_training_mode(enabled: bool) -> void:
 		_clear_fighter_override(fighter_p1)
 		_clear_opponent_override()
 		start_new_match()
+
+# Partida online (etapa 5): personagens explicitos dos dois
+# lados (host = P1, guest = P2; nao e "o outro" da selecao),
+# treino/IA desligados e estado de input resetado igual nos dois
+# pares antes do frame 0 da sessao de rollback.
+func start_online_match(host_char: int, guest_char: int) -> void:
+	if _characters.is_empty():
+		_load_characters()
+	training_mode = false
+	training_mode_changed.emit(false)
+	ai_enabled = false
+	dummy_mode = 0
+	dummy_recording = false
+	dummy_playing = false
+	trials_enabled = false
+	frame_data_enabled = false
+	if box_authoring_enabled:
+		set_box_authoring_enabled(false)
+	online_active = true
+	p1_character_index = clampi(host_char, 0, _characters.size() - 1)
+	var guest_index := clampi(guest_char, 0, _characters.size() - 1)
+	fighter_p1.apply_character(_characters[p1_character_index])
+	fighter_p2.apply_character(_characters[guest_index])
+	start_new_match()
+	fighter_p1.apply_character(_characters[p1_character_index])
+	fighter_p2.apply_character(_characters[guest_index])
+	RollbackSessionScript.reset_fighter_input_state(fighter_p1)
+	RollbackSessionScript.reset_fighter_input_state(fighter_p2)
+
+func end_online_match() -> void:
+	if not online_active and phase != Phase.SELECT:
+		# Cancelamento de espera/conexao: so volta o banner.
+		if phase == Phase.SELECT:
+			_show_select_banner()
+		return
+	online_active = false
+	Engine.time_scale = 1.0
+	_sequence_token += 1
+	_ko_pending = false
+	_clear_fighter_override(fighter_p1)
+	_clear_opponent_override()
+	_reset_fighters_for_round()
+	_enter_select()
 
 func start_new_match() -> void:
 	_sequence_token += 1

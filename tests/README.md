@@ -169,3 +169,30 @@ A deteccao reproduz o atraso de 1 tick que ligar/desligar a shape
 tinha na engine (estado das caixas capturado no inicio do tick),
 entao o timing de hit nao andou. Rode com `--fixed-fps`:
 `godot --headless --fixed-fps 60 --path . --script res://tests/test_fisica_fixa.gd`.
+
+## Rollback online (determinismo etapa 5)
+
+`test_rollback.gd` (28 checagens): rollback online 1v1
+(`components/game/RollbackSession.gd` núcleo desacoplado do
+transporte, `RollbackSnapshot.gd` snapshot rápido do anel,
+`OnlineMatch.gd` UDP direto host/entrar por IP:porta). Provas:
+passo manual da sessão == tick de física da engine (mesma
+sequência de inputs em bitmask, hash idêntico frame a frame por
+1.000 frames de luta, HP final igual); dois pares lógicos (duas
+cenas/sessões) trocando pacotes de verdade com latência
+artificial de 6–10 frames com jitter e input delay 2 — predição
+errada corrigida por rollback (profundidade máxima dentro da
+janela de 16) e hash confirmado idêntico dos dois lados em todos
+os frames e igual à referência lockstep sem latência; custo
+médio medido capture ~2,6–2,9 ms / restore ~2,2 ms / passo
+~0,6 ms (o snapshot serializável da etapa 3 custava ~81/18 ms);
+input delay respeitado; stall sem input remoto além da janela
+para de avançar e retoma sem desync; desync injetado (hash
+adulterado no pacote) detectado, reportado e com a sessão
+travada; transporte real em loopback UDP 127.0.0.1 (handshake
+host/guest, 420 frames confirmados com hash igual, desconexão
+limpa via BYE). Loopback prova o transporte local; online entre
+máquinas diferentes não é provado aqui (NAT/port forwarding e
+jitter real ficam pra teste em duas máquinas). Rode com
+`--fixed-fps`:
+`godot --headless --fixed-fps 60 --path . --script res://tests/test_rollback.gd`.

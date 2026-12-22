@@ -12,6 +12,8 @@ extends BoxComponent
 # lote: strike limpo do defensor no arremessador no mesmo frame
 # cancela o throw; throw x throw simultaneo vira tech dos dois.
 
+const RollbackSessionScript := preload("res://components/game/RollbackSession.gd")
+
 @export var throw_tech_window_msec: int = 117 # ~7 frames a 60fps
 
 # Contato detectado pelo SimPhysics (entered hitbox de throw x
@@ -88,10 +90,19 @@ func resolve_queued_throw(entry: Dictionary) -> void:
 			atk_cancel.confirm_hit()
 
 	# Invuln temporária deferred: entra no fim do frame da resolucao.
-	call_deferred("start_invuln", 0.55, "thrown")
+	# No passo manual do rollback (etapa 5) o deferred da engine so
+	# rodaria no idle, depois da re-simulacao inteira: registra na
+	# fila da sessao, drenada no fim de cada frame re-simulado.
 	var hurtbox = fighter.get_component("HurtboxComponent")
-	if hurtbox and hurtbox.has_method("start_invuln"):
-		hurtbox.call_deferred("start_invuln", 0.55, "thrown")
+	if RollbackSessionScript.manual_stepping:
+		RollbackSessionScript.defer(Callable(self, "start_invuln").bind(0.55, "thrown"))
+		if hurtbox and hurtbox.has_method("start_invuln"):
+			RollbackSessionScript.defer(
+				Callable(hurtbox, "start_invuln").bind(0.55, "thrown"))
+	else:
+		call_deferred("start_invuln", 0.55, "thrown")
+		if hurtbox and hurtbox.has_method("start_invuln"):
+			hurtbox.call_deferred("start_invuln", 0.55, "thrown")
 
 func _detect_throw_tech() -> bool:
 	var input_buffer = fighter.get_component("InputBufferComponent")

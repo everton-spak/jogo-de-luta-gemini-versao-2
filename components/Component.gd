@@ -17,11 +17,13 @@ func _ready() -> void:
 		if current_parent is Fighter:
 			fighter = current_parent
 			break # Achou o lutador, pode parar de subir!
-		elif current_parent is Component:
+		elif current_parent is Component and parent_component == null:
+			# Registra o pai componente mas continua subindo: o
+			# _ready roda de baixo pra cima, entao o fighter do pai
+			# ainda pode ser null aqui (cena spawnada no meio do
+			# tick inicializava sem lutador e quebrava, etapa 5).
 			parent_component = current_parent
-			fighter = parent_component.fighter # Herda a referência do lutador do pai
-			break # Achou o componente pai, pode parar de subir!
-			
+
 		# Se o pai atual não for nem Fighter nem Component, assumimos que é uma pasta.
 		# Então, pedimos o pai dessa pasta e o loop continua a subir!
 		current_parent = current_parent.get_parent()

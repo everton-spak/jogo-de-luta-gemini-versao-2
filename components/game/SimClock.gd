@@ -41,9 +41,12 @@ static func now_msec() -> int:
 	return int(Engine.get_physics_frames() * 1000.0 / TICKS_PER_SEC
 		+ _offset_msec)
 
-static func enable_virtual(start_msec: int = 0) -> void:
+# float: a sessao de rollback (etapa 5) reposiciona o relogio
+# virtual no msec fracionario exato do frame restaurado; int
+# truncaria a fracao e os timestamps de input andariam 1ms.
+static func enable_virtual(start_msec: float = 0.0) -> void:
 	_virtual_enabled = true
-	_virtual_msec = float(start_msec)
+	_virtual_msec = start_msec
 
 static func disable_virtual() -> void:
 	_virtual_enabled = false

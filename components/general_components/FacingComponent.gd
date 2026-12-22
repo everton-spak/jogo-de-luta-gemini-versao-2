@@ -64,6 +64,8 @@ func _can_flip(tags: Array[String]) -> bool:
 	return true
 
 func _update_facing() -> void:
+	if not fighter or not is_instance_valid(fighter):
+		return
 	if not opponent or not is_instance_valid(opponent):
 		_resolve_opponent()
 		if not opponent: return
