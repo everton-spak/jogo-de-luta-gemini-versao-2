@@ -22,6 +22,12 @@ move_data_overrides = {
 "ShoryukenLight": "res://data/moves/zoner_flash_light.tres",
 "ShoryukenHeavy": "res://data/moves/zoner_flash_heavy.tres"
 }
+hurt_stand_size = Vector2(125, 314)
+hurt_stand_pos = Vector2(0, -27)
+hurt_crouch_size = Vector2(125, 197.75)
+hurt_crouch_pos = Vector2(0, 31.125)
+hurt_air_size = Vector2(144, 265)
+hurt_air_pos = Vector2(0, -89.75)
 ai_preferred_distance = 560.0
 ai_aggression = 0.3
 ai_throw_tendency = 0.25

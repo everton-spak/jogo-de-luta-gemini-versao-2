@@ -39,6 +39,12 @@ move_data_overrides = {
 "CrouchLightKick": "res://data/moves/balanced_crouch_light_kick.tres",
 "CrouchHeavyKick": "res://data/moves/balanced_crouch_heavy_kick.tres"
 }
+hurt_stand_size = Vector2(166, 315)
+hurt_stand_pos = Vector2(0, -27.5)
+hurt_crouch_size = Vector2(148, 195)
+hurt_crouch_pos = Vector2(0, 32.5)
+hurt_air_size = Vector2(114, 231)
+hurt_air_pos = Vector2(0, -89.75)
 ai_preferred_distance = 180.0
 ai_aggression = 0.75
 ai_throw_tendency = 0.7

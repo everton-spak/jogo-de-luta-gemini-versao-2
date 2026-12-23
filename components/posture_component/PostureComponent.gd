@@ -50,6 +50,10 @@ var current_pos: Vector2 = Vector2.ZERO
 var current_hurt_size: Vector2 = Vector2.ZERO
 var current_hurt_pos: Vector2 = Vector2.ZERO
 
+# Geometria da cena capturada na inicializacao: personagem sem
+# hurtbox propria no CharacterData volta pra estes valores.
+var _scene_hurt := {}
+
 var sprite: AnimatedSprite2D
 # Diferença sprite-corpo capturada no início; aplicada como offset constante.
 var _sprite_offset: Vector2 = Vector2.ZERO
@@ -62,6 +66,11 @@ func _on_initialized() -> void:
 	if sprite:
 		_sprite_offset = sprite.position - stand_pos
 		_sprite_offset_captured = true
+	_scene_hurt = {
+		"stand_size": hurt_stand_size, "stand_pos": hurt_stand_pos,
+		"crouch_size": hurt_crouch_size, "crouch_pos": hurt_crouch_pos,
+		"air_size": hurt_air_size, "air_pos": hurt_air_pos,
+	}
 	apply("stand")
 
 # Troca a postura: ajusta corpo, hurtboxes e reposiciona o sprite
@@ -120,3 +129,24 @@ func get_sprite_y() -> float:
 func set_sprite_y(y: float) -> void:
 	if sprite:
 		sprite.position.y = y
+
+# Hurtbox do personagem (fase 5 das caixas do Ryu): aplica a
+# geometria do CharacterData ou restaura a da cena quando o
+# personagem nao declara hurtbox propria (ZERO). Corpo/pushbox,
+# chao, parede e throw box nao mudam.
+func apply_character_hurt(data) -> void:
+	if data != null and data.hurt_stand_size != Vector2.ZERO:
+		hurt_stand_size = data.hurt_stand_size
+		hurt_stand_pos = data.hurt_stand_pos
+		hurt_crouch_size = data.hurt_crouch_size
+		hurt_crouch_pos = data.hurt_crouch_pos
+		hurt_air_size = data.hurt_air_size
+		hurt_air_pos = data.hurt_air_pos
+	elif not _scene_hurt.is_empty():
+		hurt_stand_size = _scene_hurt["stand_size"]
+		hurt_stand_pos = _scene_hurt["stand_pos"]
+		hurt_crouch_size = _scene_hurt["crouch_size"]
+		hurt_crouch_pos = _scene_hurt["crouch_pos"]
+		hurt_air_size = _scene_hurt["air_size"]
+		hurt_air_pos = _scene_hurt["air_pos"]
+	apply(current_posture)

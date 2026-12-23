@@ -31,6 +31,19 @@ extends Resource
 # quando este personagem e aplicado (Fighter.apply_character).
 @export var move_data_overrides: Dictionary = {}
 
+@export_group("Hurtbox por postura")
+# Geometria da hurtbox do personagem (fase 5 das caixas do Ryu,
+# 2026-12-23): Balanced acompanha o SHINRYU 2.0, Zoner mantem a
+# referencia anterior. ZERO = usa os valores da cena
+# (PostureComponent), pra lutador novo nao quebrar sem preencher.
+# Corpo/pushbox nao muda: so a caixa de receber golpe.
+@export var hurt_stand_size: Vector2 = Vector2.ZERO
+@export var hurt_stand_pos: Vector2 = Vector2.ZERO
+@export var hurt_crouch_size: Vector2 = Vector2.ZERO
+@export var hurt_crouch_pos: Vector2 = Vector2.ZERO
+@export var hurt_air_size: Vector2 = Vector2.ZERO
+@export var hurt_air_pos: Vector2 = Vector2.ZERO
+
 @export_group("Personalidade de CPU")
 # Estilo da IA quando controla este personagem (ideia do 3D Fighter,
 # aprovada em 2026-12-17). Personalidade = estilo; nivel de

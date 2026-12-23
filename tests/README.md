@@ -303,3 +303,12 @@ especiais do Balanced (shoryuken, tatsumaki nas tres posturas,
 joudan, divekick, throw) com caixa unica documentada, janela ativa,
 total/dano/cancel preservados e Zoner intacto (2026-12-23). Rode com
 `godot --headless --path . --script res://tests/test_caixas_ryu_fase4.gd`.
+
+## Caixas Ryu fase 5: hurtbox por personagem
+
+`test_caixas_ryu_fase5.gd` (16 checagens): trava a hurtbox por
+personagem via CharacterData — Balanced com a do SHINRYU 2.0,
+Zoner com a anterior, troca/restaura ao trocar de personagem,
+corpo/pushbox intacto, sweep/LK agachado e jump-ins coerentes
+(2026-12-23). Rode com
+`godot --headless --path . --script res://tests/test_caixas_ryu_fase5.gd`.

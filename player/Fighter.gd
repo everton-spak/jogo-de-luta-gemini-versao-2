@@ -300,6 +300,9 @@ func apply_character(data: CharacterData) -> void:
 			_base_sprite_captured = true
 		sprite.self_modulate = _base_sprite_modulate * data.tint
 	_apply_move_data_overrides(data.move_data_overrides)
+	var postura = get_component("PostureComponent")
+	if postura and postura.has_method("apply_character_hurt"):
+		postura.apply_character_hurt(data)
 
 func _apply_move_data_overrides(overrides: Dictionary) -> void:
 	var states: Array = []
