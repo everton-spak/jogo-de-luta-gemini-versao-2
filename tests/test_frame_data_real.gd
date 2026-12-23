@@ -53,6 +53,13 @@ const TOTAIS := {
 	"balanced_stand_heavy_kick": 62,
 	"balanced_crouch_light_punch": 25, "balanced_crouch_heavy_punch": 38,
 	"balanced_air_heavy_kick": 49,
+	"balanced_shoryuken_light": 48, "balanced_shoryuken_heavy": 58,
+	"balanced_stand_tatsumaki_light": 43, "balanced_stand_tatsumaki_heavy": 43,
+	"balanced_crouch_tatsumaki_light": 43, "balanced_crouch_tatsumaki_heavy": 43,
+	"balanced_air_tatsumaki_light": 43, "balanced_air_tatsumaki_heavy": 43,
+	"balanced_stand_joudan_light": 53, "balanced_stand_joudan_heavy": 53,
+	"balanced_air_divekick_light": 19, "balanced_air_divekick_heavy": 19,
+	"balanced_normal_throw": 31,
 }
 const TOTAIS_CLOSE := {
 	"stand_light_punch": 36, "stand_light_kick": 43,

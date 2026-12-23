@@ -13,6 +13,19 @@ max_health = 1000
 counter_hit_multiplier = 1.0
 tint = Color(1, 1, 1, 1)
 move_data_overrides = {
+"ShoryukenLight": "res://data/moves/balanced_shoryuken_light.tres",
+"ShoryukenHeavy": "res://data/moves/balanced_shoryuken_heavy.tres",
+"StandTatsumakiLight": "res://data/moves/balanced_stand_tatsumaki_light.tres",
+"StandTatsumakiHeavy": "res://data/moves/balanced_stand_tatsumaki_heavy.tres",
+"CrouchTatsumakiLight": "res://data/moves/balanced_crouch_tatsumaki_light.tres",
+"CrouchTatsumakiHeavy": "res://data/moves/balanced_crouch_tatsumaki_heavy.tres",
+"AirTatsumakiLight": "res://data/moves/balanced_air_tatsumaki_light.tres",
+"AirTatsumakiHeavy": "res://data/moves/balanced_air_tatsumaki_heavy.tres",
+"StandJoudanLight": "res://data/moves/balanced_stand_joudan_light.tres",
+"StandJoudanHeavy": "res://data/moves/balanced_stand_joudan_heavy.tres",
+"AirDivekickLight": "res://data/moves/balanced_air_divekick_light.tres",
+"AirDivekickHeavy": "res://data/moves/balanced_air_divekick_heavy.tres",
+"NormalThrowState": "res://data/moves/balanced_normal_throw.tres",
 "StandLightPunch": "res://data/moves/balanced_stand_light_punch.tres",
 "StandLightKick": "res://data/moves/balanced_stand_light_kick.tres",
 "StandHeavyKick": "res://data/moves/balanced_stand_heavy_kick.tres",

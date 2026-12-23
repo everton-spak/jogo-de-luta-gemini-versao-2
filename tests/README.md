@@ -295,3 +295,11 @@ da referencia (2026-12-23), total de cada golpe preservado,
 dano/cancel identicos, Zoner sem esses overrides e bordas de
 alcance perto/longe e simples. Rode com
 `godot --headless --path . --script res://tests/test_caixas_ryu_fase3.gd`.
+
+## Caixas Ryu fase 4: especiais
+
+`test_caixas_ryu_fase4.gd` (92 checagens): trava os overrides de
+especiais do Balanced (shoryuken, tatsumaki nas tres posturas,
+joudan, divekick, throw) com caixa unica documentada, janela ativa,
+total/dano/cancel preservados e Zoner intacto (2026-12-23). Rode com
+`godot --headless --path . --script res://tests/test_caixas_ryu_fase4.gd`.

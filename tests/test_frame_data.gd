@@ -84,7 +84,7 @@ func _init() -> void:
 	snap = mm.frame_data_snapshot()
 	check(not bool(snap["running"]) and String(snap["phase"]) == "done",
 		"golpe terminou e ficou no painel")
-	check(int(snap["active"]) == 12 and int(snap["total"]) == 31,
+	check(int(snap["active"]) == 3 and int(snap["total"]) == 31,
 		"active/total do .tres no painel (veio %d/%d)" % [int(snap["active"]), int(snap["total"])])
 	check(String(snap["variant"]) == "far", "painel mostra variante far")
 	check(not ("(anim)" in mm.frame_data_text()),
