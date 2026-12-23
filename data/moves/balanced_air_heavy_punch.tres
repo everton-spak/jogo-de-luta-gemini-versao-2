@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1")
 startup_frames = 3
-active_frames = 8
-recovery_frames = 38
+active_frames = 5
+recovery_frames = 41
 active_frames_close = 0
 recovery_frames_close = 0
 animation_name = "hp_air"
@@ -19,8 +19,8 @@ size_close = Vector2(0, 0)
 anim_far = ""
 offset_far = Vector2(0, 0)
 size_far = Vector2(0, 0)
-hitbox_offset = Vector2(123, -83)
-hitbox_size = Vector2(136, 50)
+hitbox_offset = Vector2(127, -83)
+hitbox_size = Vector2(148, 102)
 damage = 90
 hitstun = 0.35
 knockback = Vector2(260, 0)

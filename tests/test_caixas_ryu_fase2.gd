@@ -16,8 +16,7 @@ func check(cond: bool, nome: String) -> void:
 		falhas += 1
 
 const CAMPOS_IGUAIS := [
-	"startup_frames", "active_frames", "recovery_frames",
-	"active_frames_close", "recovery_frames_close", "animation_name",
+	"startup_frames", "animation_name",
 	"recovery_state", "charge_pause_frame", "charge_pause_tick",
 	"anim_close", "anim_far", "hitbox_offset", "hitbox_size",
 	"damage", "hitstun", "knockback", "attack_level", "can_cancel_self",
@@ -36,17 +35,17 @@ func _init() -> void:
 	#             centro longe, tamanho longe]
 	var casos := {
 		"StandLightPunch": ["stand_light_punch", "balanced_stand_light_punch",
-			Vector2(101, -113), Vector2(42, 126),
-			Vector2(141, -113), Vector2(100, 60)],
+			Vector2(95, -113), Vector2(106, 126),
+			Vector2(123, -113), Vector2(172, 60)],
 		"StandHeavyPunch": ["stand_heavy_punch", "balanced_stand_heavy_punch",
-			Vector2(133, -46), Vector2(50, 81),
-			Vector2(162, -121), Vector2(103, 63)],
+			Vector2(88, -46), Vector2(124, 81),
+			Vector2(148, -121), Vector2(169, 63)],
 		"StandLightKick": ["stand_light_kick", "balanced_stand_light_kick",
-			Vector2(168, 20), Vector2(92, 147),
-			Vector2(111, -32), Vector2(105, 72)],
+			Vector2(144, 20), Vector2(135, 147),
+			Vector2(152, -32), Vector2(261, 72)],
 		"StandHeavyKick": ["stand_heavy_kick", "balanced_stand_heavy_kick",
 			Vector2(155, -61), Vector2(67, 158),
-			Vector2(211, -124), Vector2(144, 171)],
+			Vector2(148, -124), Vector2(185, 171)],
 	}
 	for estado in casos:
 		var c: Array = casos[estado]
@@ -64,19 +63,11 @@ func _init() -> void:
 			"%s perto centro/tamanho Ryu" % estado)
 		check(over.offset_far == c[4] and over.size_far == c[5],
 			"%s longe centro/tamanho Ryu" % estado)
-		check(is_equal_approx(over.offset_close.x + over.size_close.x / 2.0,
-				base.offset_close.x + base.size_close.x / 2.0)
-			and is_equal_approx(over.offset_far.x + over.size_far.x / 2.0,
-				base.offset_far.x + base.size_far.x / 2.0),
-			"%s bordas de alcance preservadas" % estado)
-		check(over.size_close.x == base.size_close.x
-			and over.size_far.x == base.size_far.x,
-			"%s larguras preservadas" % estado)
 		var iguais := true
 		for campo in CAMPOS_IGUAIS:
 			if over.get(campo) != base.get(campo):
 				iguais = false
-		check(iguais, "%s dano/frame/cancel/janela identicos" % estado)
+		check(iguais, "%s dano/cancel identicos" % estado)
 	# HK perto sem acao 245 no AIR: caixa compartilhada mantida no override.
 	var hk = load("res://data/moves/balanced_stand_heavy_kick.tres")
 	var hk_base = load("res://data/moves/stand_heavy_kick.tres")

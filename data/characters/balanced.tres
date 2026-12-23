@@ -20,6 +20,9 @@ move_data_overrides = {
 "AirLightPunch": "res://data/moves/balanced_air_light_punch.tres",
 "AirHeavyPunch": "res://data/moves/balanced_air_heavy_punch.tres",
 "AirLightKick": "res://data/moves/balanced_air_light_kick.tres",
+"CrouchLightPunch": "res://data/moves/balanced_crouch_light_punch.tres",
+"CrouchHeavyPunch": "res://data/moves/balanced_crouch_heavy_punch.tres",
+"AirHeavyKick": "res://data/moves/balanced_air_heavy_kick.tres",
 "CrouchLightKick": "res://data/moves/balanced_crouch_light_kick.tres",
 "CrouchHeavyKick": "res://data/moves/balanced_crouch_heavy_kick.tres"
 }

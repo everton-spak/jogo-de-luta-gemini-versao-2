@@ -51,6 +51,8 @@ const TOTAIS := {
 	"balanced_crouch_light_kick": 31, "balanced_crouch_heavy_kick": 55,
 	"balanced_stand_light_punch": 31, "balanced_stand_light_kick": 43,
 	"balanced_stand_heavy_kick": 62,
+	"balanced_crouch_light_punch": 25, "balanced_crouch_heavy_punch": 38,
+	"balanced_air_heavy_kick": 49,
 }
 const TOTAIS_CLOSE := {
 	"stand_light_punch": 36, "stand_light_kick": 43,

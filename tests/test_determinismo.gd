@@ -70,10 +70,11 @@ func _init() -> void:
 	var inputs: Array = gravada["inputs"]
 	var hashes: Array = gravada["hashes"]
 	# Limiar de sanidade do tamanho da prova (a partida seed 12345
-	# encurtou pra ~3300 frames na etapa 4, fisica propria; o que
+	# encurtou na etapa 4 e de novo com o alcance Ryu fase 3
+	# (~2400 frames); o que
 	# prova e o hash identico do replay abaixo).
-	check(inputs.size() >= 3000,
-		"partida gravada tem 3000+ frames (%d)" % inputs.size())
+	check(inputs.size() >= 2000,
+		"partida gravada tem 2000+ frames (%d)" % inputs.size())
 	check(hashes.size() == inputs.size(), "um hash por frame gravado")
 
 	var replay1: Dictionary = await sim.run_replay(0, 1, inputs, 2)

@@ -19,8 +19,7 @@ func sobrepoe_y(a_centro: float, a_altura: float, b_centro: float, b_altura: flo
 		and b_centro - b_altura / 2.0 < a_centro + a_altura / 2.0
 
 const CAMPOS_IGUAIS := [
-	"startup_frames", "active_frames", "recovery_frames",
-	"active_frames_close", "recovery_frames_close", "animation_name",
+	"startup_frames", "animation_name",
 	"recovery_state", "charge_pause_frame", "charge_pause_tick",
 	"anim_close", "anim_far", "damage", "hitstun", "knockback",
 	"attack_level", "can_cancel_self", "spawn_marker_name",
@@ -38,17 +37,17 @@ func _init() -> void:
 	# estado -> [compartilhado, override, centro, tamanho, borda]
 	var casos := {
 		"StandHeavyPunch": ["stand_heavy_punch", "balanced_stand_heavy_punch",
-			Vector2(133, -46), Vector2(50, 81), 158.0],
+			Vector2(88, -46), Vector2(124, 81), 150.0],
 		"AirLightPunch": ["air_light_punch", "balanced_air_light_punch",
-			Vector2(98, -148), Vector2(64, 91), 130.0],
+			Vector2(124, -148), Vector2(185, 57), 216.5],
 		"AirHeavyPunch": ["air_heavy_punch", "balanced_air_heavy_punch",
-			Vector2(123, -83), Vector2(136, 50), 191.0],
+			Vector2(127, -83), Vector2(148, 102), 201.0],
 		"AirLightKick": ["air_light_kick", "balanced_air_light_kick",
-			Vector2(73, -35), Vector2(75, 78), 110.5],
+			Vector2(87, -35), Vector2(69, 78), 121.5],
 		"CrouchLightKick": ["crouch_light_kick", "balanced_crouch_light_kick",
-			Vector2(157, 97), Vector2(114, 66), 214.0],
+			Vector2(141, 97), Vector2(198, 66), 240.0],
 		"CrouchHeavyKick": ["crouch_heavy_kick", "balanced_crouch_heavy_kick",
-			Vector2(154, 76), Vector2(125, 85), 216.5],
+			Vector2(151, 76), Vector2(206, 108), 254.0],
 	}
 	for estado in casos:
 		var c: Array = casos[estado]
@@ -67,8 +66,8 @@ func _init() -> void:
 		if estado == "StandHeavyPunch":
 			centro = over.offset_close
 			tamanho = over.size_close
-			check(over.offset_far == Vector2(162, -121) and over.size_far == Vector2(103, 63),
-				"HP longe: leitura Ryu fase 2, borda preservada")
+			check(over.offset_far == Vector2(148, -121) and over.size_far == Vector2(169, 63),
+				"HP longe: alcance Ryu fase 3")
 			check(over.hitbox_offset == base.hitbox_offset
 				and over.hitbox_size == base.hitbox_size,
 				"HP perto: hitbox base identica")
@@ -83,12 +82,12 @@ func _init() -> void:
 		check(centro == c[2] and tamanho == c[3],
 			"%s caixa %s %s" % [estado, str(c[2]), str(c[3])])
 		check(is_equal_approx(centro.x + tamanho.x / 2.0, c[4]),
-			"%s borda preservada %.1f" % [estado, c[4]])
+			"%s borda Ryu %.1f" % [estado, c[4]])
 		var iguais := true
 		for campo in CAMPOS_IGUAIS:
 			if over.get(campo) != base.get(campo):
 				iguais = false
-		check(iguais, "%s dano/frame/cancel/janela identicos ao compartilhado" % estado)
+		check(iguais, "%s dano/cancel identicos, total preservado" % estado)
 	# Compartilhados (Zoner/Ken) intactos nos valores pos-fase 5.
 	var shp = load("res://data/moves/stand_heavy_punch.tres")
 	check(shp.offset_close == Vector2(133, -136) and shp.size_close == Vector2(50, 98),

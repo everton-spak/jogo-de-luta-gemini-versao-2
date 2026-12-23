@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1")
 startup_frames = 3
-active_frames = 8
-recovery_frames = 51
+active_frames = 5
+recovery_frames = 54
 active_frames_close = 12
 recovery_frames_close = 28
 animation_name = ""
@@ -17,8 +17,8 @@ anim_close = "hk_close"
 offset_close = Vector2(155, -61)
 size_close = Vector2(67, 158)
 anim_far = "hk_far"
-offset_far = Vector2(211, -124)
-size_far = Vector2(144, 171)
+offset_far = Vector2(148, -124)
+size_far = Vector2(185, 171)
 hitbox_offset = Vector2(78, -104)
 hitbox_size = Vector2(65, 52)
 damage = 95

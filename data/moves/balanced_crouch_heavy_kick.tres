@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1")
 startup_frames = 3
-active_frames = 12
-recovery_frames = 40
+active_frames = 9
+recovery_frames = 43
 active_frames_close = 0
 recovery_frames_close = 0
 animation_name = "hk_crouch"
@@ -19,8 +19,8 @@ size_close = Vector2(0, 0)
 anim_far = ""
 offset_far = Vector2(0, 0)
 size_far = Vector2(0, 0)
-hitbox_offset = Vector2(154, 76)
-hitbox_size = Vector2(125, 85)
+hitbox_offset = Vector2(151, 76)
+hitbox_size = Vector2(206, 108)
 damage = 90
 hitstun = 0.36
 knockback = Vector2(220, -360)
