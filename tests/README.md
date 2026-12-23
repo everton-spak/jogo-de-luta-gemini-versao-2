@@ -266,3 +266,14 @@ corpo/pushbox intacto, fundo no chao, sweep/LK agachado sobrepondo
 hurtbox em pe e agachada, jump-in HP/LK aereo a +50px acertando
 defensor em pe e nao agachado, e divekick/throw intactos. Rode com
 `godot --headless --path . --script res://tests/test_caixas_fase5.gd`.
+
+## Caixas Ryu: deslocamentos obvios
+
+`test_caixas_ryu_deslocamento.gd` (58 checagens): trava os overrides
+do Balanced com os deslocamentos obvios do SHINRYU 2.0 (2026-12-22) —
+HP perto, LP/HP/LK aereos e LK/HK agachados com centro/altura do
+sprite do Ryu e borda de alcance preservada, dano/frame
+data/cancel/janela ativa identicos ao compartilhado, Zoner sem esses
+overrides, sweep/LK agachado sobrepondo hurtbox em pe e agachada e
+jump-ins coerentes. Sem pacote de alcance. Rode com
+`godot --headless --path . --script res://tests/test_caixas_ryu_deslocamento.gd`.

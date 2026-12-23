@@ -45,10 +45,15 @@ const TOTAIS := {
 	"crouch_hadouken_light": 55, "crouch_hadouken_heavy": 55,
 	"air_hadouken_light": 49, "air_hadouken_heavy": 49,
 	"zoner_blast_light": 59, "zoner_blast_heavy": 65,
+	# Overrides do Balanced (deslocamentos Ryu): mesmos totais.
+	"balanced_stand_heavy_punch": 38, "balanced_air_light_punch": 43,
+	"balanced_air_heavy_punch": 49, "balanced_air_light_kick": 62,
+	"balanced_crouch_light_kick": 31, "balanced_crouch_heavy_kick": 55,
 }
 const TOTAIS_CLOSE := {
 	"stand_light_punch": 36, "stand_light_kick": 43,
 	"stand_heavy_punch": 37, "stand_heavy_kick": 43,
+	"balanced_stand_heavy_punch": 37,
 }
 const PAIS := ["stand_attack", "crouch_attack", "air_attack",
 	"shoryuken_f_s_m"]
