@@ -24,10 +24,10 @@ move_data_overrides = {
 }
 hurt_stand_size = Vector2(125, 314)
 hurt_stand_pos = Vector2(0, -27)
-hurt_crouch_size = Vector2(125, 197.75)
-hurt_crouch_pos = Vector2(0, 31.125)
-hurt_air_size = Vector2(144, 265)
-hurt_air_pos = Vector2(0, -89.75)
+hurt_crouch_size = Vector2(125, 213)
+hurt_crouch_pos = Vector2(0, 23.5)
+hurt_air_size = Vector2(130, 240)
+hurt_air_pos = Vector2(0, -42)
 sprite_y_stand = -18.0
 sprite_y_crouch = -20.0
 sprite_y_air = 0.0

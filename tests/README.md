@@ -325,3 +325,13 @@ fundo das hitboxes agachadas
 compartilhadas em y=130 com topo/borda/dano/janela preservados, e
 corpo/hurtbox/posicao base intactos (2026-12-23). Rode com
 `godot --headless --path . --script res://tests/test_alinhamento_visual.gd`.
+
+## Cobertura da hurtbox
+
+`test_cobertura_hurtbox.gd` (28 checagens): trava a recentralizacao
+aerea dos dois e os ajustes finos de agachado, fundo y=130 em
+pe/agachado, sobra vazia <=15px em pe/agachado e topo aereo
+<=25px no frame do meio, centro Y aereo perto do sprite,
+corpo/pushbox e throw intactos, rasteiras e jump-ins coerentes
+(2026-12-23). Rode com
+`godot --headless --path . --script res://tests/test_cobertura_hurtbox.gd`.

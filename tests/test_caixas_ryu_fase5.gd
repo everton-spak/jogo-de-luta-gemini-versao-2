@@ -1,9 +1,9 @@
 extends SceneTree
 # Fase 5 das caixas do SHINRYU 2.0 (2026-12-23): hurtbox por
 # personagem via CharacterData. Balanced acompanha o Ryu (em pe
-# 166x315, agachada 148x195, aerea 114x231, fundo no chao y=130),
-# Zoner mantem a referencia anterior (125x314, 125x197.75,
-# 144x265). Corpo/pushbox, chao, parede e throw box intactos;
+# 166x315, agachada 160x205, aerea 114x231 recentralizada, fundo no chao y=130),
+# Zoner mantem a referencia anterior (125x314, 125x213,
+# 130x240 recentralizada). Corpo/pushbox, chao, parede e throw box intactos;
 # hurtbox no membro estendido continua fora.
 # Rode: godot --headless --path . --script res://tests/test_caixas_ryu_fase5.gd
 
@@ -29,14 +29,14 @@ func _init() -> void:
 		return
 	check(balanced.hurt_stand_size == Vector2(166, 315)
 		and balanced.hurt_stand_pos == Vector2(0, -27.5)
-		and balanced.hurt_crouch_size == Vector2(148, 195)
-		and balanced.hurt_crouch_pos == Vector2(0, 32.5)
+		and balanced.hurt_crouch_size == Vector2(160, 205)
+		and balanced.hurt_crouch_pos == Vector2(0, 27.5)
 		and balanced.hurt_air_size == Vector2(114, 231)
-		and balanced.hurt_air_pos == Vector2(0, -89.75),
+		and balanced.hurt_air_pos == Vector2(0, -2),
 		"Balanced declara hurtbox do Ryu")
 	check(zoner.hurt_stand_size == Vector2(125, 314)
-		and zoner.hurt_crouch_size == Vector2(125, 197.75)
-		and zoner.hurt_air_size == Vector2(144, 265),
+		and zoner.hurt_crouch_size == Vector2(125, 213)
+		and zoner.hurt_air_size == Vector2(130, 240),
 		"Zoner declara hurtbox anterior")
 	check(is_equal_approx(balanced.hurt_stand_pos.y + balanced.hurt_stand_size.y / 2.0, 130.0)
 		and is_equal_approx(balanced.hurt_crouch_pos.y + balanced.hurt_crouch_size.y / 2.0, 130.0),
@@ -64,7 +64,7 @@ func _init() -> void:
 		and pos2.current_hurt_pos == Vector2(0, -27),
 		"P2 Zoner hurtbox em pe mantida")
 	pos1.apply("crouch")
-	check(pos1.current_hurt_size == Vector2(148, 195),
+	check(pos1.current_hurt_size == Vector2(160, 205),
 		"P1 Balanced hurtbox agachada aplicada")
 	pos1.apply("air")
 	check(pos1.current_hurt_size == Vector2(114, 231),
