@@ -45,6 +45,18 @@ hurt_crouch_size = Vector2(148, 195)
 hurt_crouch_pos = Vector2(0, 32.5)
 hurt_air_size = Vector2(114, 231)
 hurt_air_pos = Vector2(0, -89.75)
+sprite_y_stand = -18.0
+sprite_y_crouch = -20.0
+sprite_y_air = 0.0
+sprite_anim_y_offsets = {
+"stand:hk_far": -2.0,
+"stand:meter_charge": -2.0,
+"crouch:hk_crouch": -6.0,
+"crouch:tatsumaki": -60.0,
+"crouch:hadouken_crouch": -48.0,
+"air:fall": -30.0,
+"air:joudan_air": -20.0
+}
 ai_preferred_distance = 180.0
 ai_aggression = 0.75
 ai_throw_tendency = 0.7

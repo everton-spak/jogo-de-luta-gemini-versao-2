@@ -29,8 +29,8 @@ const CAIXAS := {
 	"air_heavy_punch": [Vector2(123, -143), Vector2(136, 50), 191.0],
 	"air_light_kick": [Vector2(73, -134), Vector2(75, 227), 110.5],
 	"air_heavy_kick": [Vector2(115, -63), Vector2(125, 91), 177.5],
-	"crouch_light_kick": [Vector2(157, 123), Vector2(114, 66), 214.0],
-	"crouch_heavy_kick": [Vector2(154, 111), Vector2(125, 85), 216.5],
+	"crouch_light_kick": [Vector2(157, 110), Vector2(114, 40), 214.0],
+	"crouch_heavy_kick": [Vector2(154, 99.25), Vector2(125, 61.5), 216.5],
 	"air_light_punch": [Vector2(98, -60), Vector2(64, 91), 130.0],
 	"crouch_heavy_punch": [Vector2(137, -134), Vector2(47, 95), 160.5],
 }

@@ -159,6 +159,7 @@ func play(anim_name: String, speed: float = 1.0) -> void:
 			anim_name = "idle"
 		sprite.speed_scale = absf(speed)
 		sprite.play(anim_name, 1.0, false)
+		_refresh_sprite_offset()
 
 # Toca a animação de trás para frente a partir do último frame (from_end=true),
 # mantendo speed_scale e get_playing_speed() negativos e consistentes.
@@ -169,6 +170,14 @@ func play_reverse(anim_name: String, speed: float = 1.0) -> void:
 			anim_name = "idle"
 		sprite.speed_scale = -absf(speed)
 		sprite.play(anim_name, 1.0, true)
+		_refresh_sprite_offset()
+
+# Offset visual por postura/animacao vive no PostureComponent
+# (dados no CharacterData); aqui so avisa que a animacao trocou.
+func _refresh_sprite_offset() -> void:
+	var postura = get_component("PostureComponent")
+	if postura and postura.has_method("refresh_sprite_offset"):
+		postura.refresh_sprite_offset()
 
 func pause() -> void:
 	if sprite:

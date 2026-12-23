@@ -44,6 +44,20 @@ extends Resource
 @export var hurt_air_size: Vector2 = Vector2.ZERO
 @export var hurt_air_pos: Vector2 = Vector2.ZERO
 
+@export_group("Alinhamento visual do sprite")
+# Offset Y de DISPLAY do sprite (AnimatedSprite2D.offset), por
+# postura, pra prender os pes no chao sem mexer em hitbox, hurtbox,
+# corpo/pushbox, fisica ou hash de gameplay (sprite e cosmetico no
+# StateHash/snapshot). Medido em 2026-12-23: o sprite vazava abaixo
+# do chao (y=130) em pe/agachado e nos ataques no chao.
+@export var sprite_y_stand: float = 0.0
+@export var sprite_y_crouch: float = 0.0
+@export var sprite_y_air: float = 0.0
+# Extra por animacao, chave "postura:animacao" (ex.: animacao em pe
+# tocada agachado, como tatsumaki/hadouken agachados, herda o
+# deslocamento visual da postura e precisa de compensacao propria).
+@export var sprite_anim_y_offsets: Dictionary = {}
+
 @export_group("Personalidade de CPU")
 # Estilo da IA quando controla este personagem (ideia do 3D Fighter,
 # aprovada em 2026-12-17). Personalidade = estilo; nivel de

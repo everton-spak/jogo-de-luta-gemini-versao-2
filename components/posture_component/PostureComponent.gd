@@ -54,6 +54,12 @@ var current_hurt_pos: Vector2 = Vector2.ZERO
 # hurtbox propria no CharacterData volta pra estes valores.
 var _scene_hurt := {}
 
+# Alinhamento visual do sprite por personagem (CharacterData):
+# offset Y de display por postura + extra por "postura:animacao".
+# Cosmetico: nao entra em caixa, fisica nem hash de gameplay.
+var _sprite_y_by_posture := {"stand": 0.0, "crouch": 0.0, "air": 0.0}
+var _sprite_anim_y_offsets: Dictionary = {}
+
 var sprite: AnimatedSprite2D
 # Diferença sprite-corpo capturada no início; aplicada como offset constante.
 var _sprite_offset: Vector2 = Vector2.ZERO
@@ -122,6 +128,35 @@ func apply(posture: String) -> void:
 	if sprite and _sprite_offset_captured:
 		sprite.position = target_pos + _sprite_offset \
 			+ Vector2(0, sprite_y_adjustment)
+	refresh_sprite_offset()
+
+# Aplica os offsets visuais do personagem e reaplica na postura
+# atual. Personagem sem declaracao volta pra zero (sem ajuste).
+func apply_character_sprite(data) -> void:
+	if data != null:
+		_sprite_y_by_posture = {
+			"stand": data.sprite_y_stand,
+			"crouch": data.sprite_y_crouch,
+			"air": data.sprite_y_air,
+		}
+		_sprite_anim_y_offsets = data.sprite_anim_y_offsets.duplicate()
+	else:
+		_sprite_y_by_posture = {"stand": 0.0, "crouch": 0.0, "air": 0.0}
+		_sprite_anim_y_offsets = {}
+	refresh_sprite_offset()
+
+# Recalcula o offset Y de display: base da postura + extra da
+# animacao atual nesta postura. Chamado ao trocar de postura e ao
+# tocar animacao (AnimatedSpriteComponent.play/play_reverse).
+func refresh_sprite_offset() -> void:
+	if not sprite:
+		return
+	var extra := 0.0
+	var anim := String(sprite.animation)
+	var key := current_posture + ":" + anim
+	if _sprite_anim_y_offsets.has(key):
+		extra = float(_sprite_anim_y_offsets[key])
+	sprite.offset.y = float(_sprite_y_by_posture.get(current_posture, 0.0)) + extra
 
 func get_sprite_y() -> float:
 	return sprite.position.y if sprite else 0.0

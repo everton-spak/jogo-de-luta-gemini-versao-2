@@ -312,3 +312,13 @@ Zoner com a anterior, troca/restaura ao trocar de personagem,
 corpo/pushbox intacto, sweep/LK agachado e jump-ins coerentes
 (2026-12-23). Rode com
 `godot --headless --path . --script res://tests/test_caixas_ryu_fase5.gd`.
+
+## Alinhamento visual dos sprites
+
+`test_alinhamento_visual.gd` (21 checagens): trava os offsets Y de
+display por personagem/postura/animacao (CharacterData sprite_y_* +
+sprite_anim_y_offsets, aplicados em AnimatedSprite2D.offset pelo
+PostureComponent), o corte do fundo das hitboxes agachadas
+compartilhadas em y=130 com topo/borda/dano/janela preservados, e
+corpo/hurtbox/posicao base intactos (2026-12-23). Rode com
+`godot --headless --path . --script res://tests/test_alinhamento_visual.gd`.

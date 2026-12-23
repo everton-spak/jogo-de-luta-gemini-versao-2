@@ -303,6 +303,8 @@ func apply_character(data: CharacterData) -> void:
 	var postura = get_component("PostureComponent")
 	if postura and postura.has_method("apply_character_hurt"):
 		postura.apply_character_hurt(data)
+	if postura and postura.has_method("apply_character_sprite"):
+		postura.apply_character_sprite(data)
 
 func _apply_move_data_overrides(overrides: Dictionary) -> void:
 	var states: Array = []
