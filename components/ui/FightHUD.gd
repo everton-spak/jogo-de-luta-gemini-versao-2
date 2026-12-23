@@ -3,6 +3,17 @@ extends CanvasLayer
 
 const InputPromptsScript := preload("res://components/input/InputPrompts.gd")
 
+# Barra de energia estilo S-Groove (escolha do autor em 2026-12-23,
+# pelos pontinhos que vao enchendo): 28 segmentos roxos que acendem
+# um a um conforme o meter real enche, desenhados com formas proprias
+# (nenhum sprite de terceiro). So o desenho muda: a mecanica do meter
+# (enche atacando e no charge HK+HP, super gasta) fica intacta, e o
+# super infinito com vida baixa do S original nao entrou.
+const METER_SEGMENTS: int = 28
+const METER_SEG_OFF := Color(0.24, 0.21, 0.17)
+const METER_SEG_ON := Color(0.62, 0.35, 1.0)
+const METER_SEG_MAX := Color(0.88, 0.58, 1.0)
+
 @export var match_manager: MatchManager
 @export var fighter_p1: Fighter
 @export var fighter_p2: Fighter
@@ -17,8 +28,10 @@ var _p1_stun_bar: ProgressBar
 var _p2_guard_bar: ProgressBar
 var _p2_stun_bar: ProgressBar
 
-var _p1_meter_bar: ProgressBar
-var _p2_meter_bar: ProgressBar
+var _p1_meter_segments: Array[ColorRect] = []
+var _p2_meter_segments: Array[ColorRect] = []
+var _p1_meter_style: StyleBoxFlat
+var _p2_meter_style: StyleBoxFlat
 var _p1_meter_label: Label
 var _p2_meter_label: Label
 
@@ -140,10 +153,10 @@ func _connect_signals() -> void:
 
 	_connect_bar(fighter_p1, "GuardBar", _p1_guard_bar)
 	_connect_bar(fighter_p1, "StunBar", _p1_stun_bar)
-	_connect_bar(fighter_p1, "MeterBar", _p1_meter_bar, _p1_meter_label)
+	_connect_meter(fighter_p1, _p1_meter_segments, _p1_meter_style, _p1_meter_label, false)
 	_connect_bar(fighter_p2, "GuardBar", _p2_guard_bar)
 	_connect_bar(fighter_p2, "StunBar", _p2_stun_bar)
-	_connect_bar(fighter_p2, "MeterBar", _p2_meter_bar, _p2_meter_label)
+	_connect_meter(fighter_p2, _p2_meter_segments, _p2_meter_style, _p2_meter_label, true)
 
 func _connect_bar(f: Fighter, node_name: String, ui_bar: ProgressBar, meter_lbl: Label = null) -> void:
 	if not f:
@@ -158,6 +171,52 @@ func _connect_bar(f: Fighter, node_name: String, ui_bar: ProgressBar, meter_lbl:
 				meter_lbl.text = "MAX!" if pct >= 100 else "%d%%" % pct
 		)
 
+# Quanto do segmento `index` (0 = primeiro a acender, a partir da
+# origem do preenchimento) esta aceso para a fracao dada: 1 = cheio,
+# 0 = apagado, fracao = segmento parcial proporcional ao meter.
+static func meter_segment_fill(ratio: float, index: int) -> float:
+	return clampf(clampf(ratio, 0.0, 1.0) * float(METER_SEGMENTS) - float(index), 0.0, 1.0)
+
+# Segmentos totalmente acesos para a fracao dada.
+static func meter_segments_lit(ratio: float) -> int:
+	var lit := 0
+	for i in range(METER_SEGMENTS):
+		if meter_segment_fill(ratio, i) >= 1.0:
+			lit += 1
+	return lit
+
+func _connect_meter(f: Fighter, segments: Array[ColorRect], style: StyleBoxFlat, meter_lbl: Label, mirrored: bool) -> void:
+	if not f:
+		return
+	var bar_comp := f.get_component("MeterBar")
+	if bar_comp and bar_comp.has_signal("value_changed"):
+		bar_comp.value_changed.connect(func(val: float, max_val: float):
+			_update_meter(segments, style, meter_lbl, val, max_val, mirrored)
+		)
+
+func _sync_meter(f: Fighter, segments: Array[ColorRect], style: StyleBoxFlat, meter_lbl: Label, mirrored: bool) -> void:
+	var bar_comp := f.get_component("MeterBar")
+	if bar_comp and "current_value" in bar_comp and "max_value" in bar_comp:
+		_update_meter(segments, style, meter_lbl, bar_comp.current_value, bar_comp.max_value, mirrored)
+
+# Desenha a barra S: segmentos acendem um a um a partir da origem
+# (esquerda no P1, direita no P2 espelhado), o parcial acende
+# proporcional, e cheia vira MAX destacado (segmentos claros, borda
+# e rotulo dourados).
+func _update_meter(segments: Array[ColorRect], style: StyleBoxFlat, meter_lbl: Label, val: float, max_val: float, mirrored: bool) -> void:
+	var ratio := clampf(val / maxf(max_val, 1.0), 0.0, 1.0)
+	var is_max := ratio >= 1.0
+	if meter_lbl:
+		meter_lbl.text = "MAX!" if is_max else "%d%%" % int(ratio * 100.0)
+		meter_lbl.add_theme_color_override("font_color",
+			Color(1.0, 0.82, 0.15) if is_max else Color.WHITE)
+	if style:
+		style.border_color = Color(1.0, 0.82, 0.15, 0.95) if is_max else Color(0.75, 0.78, 0.88, 0.85)
+	var on_color := METER_SEG_MAX if is_max else METER_SEG_ON
+	for i in range(segments.size()):
+		var order := (METER_SEGMENTS - 1 - i) if mirrored else i
+		segments[i].color = METER_SEG_OFF.lerp(on_color, meter_segment_fill(ratio, order))
+
 func _sync_all_bars() -> void:
 	if fighter_p1:
 		var h1 := fighter_p1.get_component("HealthComponent") as HealthComponent
@@ -168,7 +227,7 @@ func _sync_all_bars() -> void:
 			_p1_hp_trail.value = h1.current_health
 		_sync_single_bar(fighter_p1, "GuardBar", _p1_guard_bar)
 		_sync_single_bar(fighter_p1, "StunBar", _p1_stun_bar)
-		_sync_single_bar(fighter_p1, "MeterBar", _p1_meter_bar, _p1_meter_label)
+		_sync_meter(fighter_p1, _p1_meter_segments, _p1_meter_style, _p1_meter_label, false)
 	if fighter_p2:
 		var h2 := fighter_p2.get_component("HealthComponent") as HealthComponent
 		if h2:
@@ -178,7 +237,7 @@ func _sync_all_bars() -> void:
 			_p2_hp_trail.value = h2.current_health
 		_sync_single_bar(fighter_p2, "GuardBar", _p2_guard_bar)
 		_sync_single_bar(fighter_p2, "StunBar", _p2_stun_bar)
-		_sync_single_bar(fighter_p2, "MeterBar", _p2_meter_bar, _p2_meter_label)
+		_sync_meter(fighter_p2, _p2_meter_segments, _p2_meter_style, _p2_meter_label, true)
 
 func _sync_single_bar(f: Fighter, node_name: String, ui_bar: ProgressBar, meter_lbl: Label = null) -> void:
 	var bar_comp := f.get_component(node_name)
@@ -510,28 +569,32 @@ func _build_ui() -> void:
 	_banner_sub.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.1, 0.95))
 	_banner_container.add_child(_banner_sub)
 
-	# --- SUPER METERS (RODAPÉ) ---
-	var p1_mlbl_title := _make_label("SUPER METER", 14, Color(0.75, 0.6, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
+	# --- BARRAS S-GROOVE POW (RODAPÉ, segmentadas) ---
+	var p1_mlbl_title := _make_label("S-GROOVE  POW", 14, Color(0.75, 0.6, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
 	p1_mlbl_title.position = Vector2(60, 982)
-	p1_mlbl_title.size = Vector2(160, 20)
+	p1_mlbl_title.size = Vector2(200, 20)
 	root.add_child(p1_mlbl_title)
 	_p1_meter_label = _make_label("0%", 14, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
 	_p1_meter_label.position = Vector2(400, 982)
 	_p1_meter_label.size = Vector2(80, 20)
 	root.add_child(_p1_meter_label)
-	_p1_meter_bar = _make_bar(Vector2(60, 1004), Vector2(420, 22), Color(0.07, 0.08, 0.14, 0.92), Color(0.52, 0.35, 1.0), ProgressBar.FILL_BEGIN_TO_END, true)
-	root.add_child(_p1_meter_bar)
+	var p1_meter := _make_meter(Vector2(60, 1004), "P1MeterSegments")
+	root.add_child(p1_meter[0])
+	_p1_meter_segments = p1_meter[1]
+	_p1_meter_style = p1_meter[2]
 
-	var p2_mlbl_title := _make_label("SUPER METER", 14, Color(0.75, 0.6, 1.0), HORIZONTAL_ALIGNMENT_RIGHT)
-	p2_mlbl_title.position = Vector2(1700, 982)
-	p2_mlbl_title.size = Vector2(160, 20)
+	var p2_mlbl_title := _make_label("POW  S-GROOVE", 14, Color(0.75, 0.6, 1.0), HORIZONTAL_ALIGNMENT_RIGHT)
+	p2_mlbl_title.position = Vector2(1660, 982)
+	p2_mlbl_title.size = Vector2(200, 20)
 	root.add_child(p2_mlbl_title)
 	_p2_meter_label = _make_label("0%", 14, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
 	_p2_meter_label.position = Vector2(1440, 982)
 	_p2_meter_label.size = Vector2(80, 20)
 	root.add_child(_p2_meter_label)
-	_p2_meter_bar = _make_bar(Vector2(1440, 1004), Vector2(420, 22), Color(0.07, 0.08, 0.14, 0.92), Color(0.52, 0.35, 1.0), ProgressBar.FILL_END_TO_BEGIN, true)
-	root.add_child(_p2_meter_bar)
+	var p2_meter := _make_meter(Vector2(1440, 1004), "P2MeterSegments")
+	root.add_child(p2_meter[0])
+	_p2_meter_segments = p2_meter[1]
+	_p2_meter_style = p2_meter[2]
 
 	# --- PROMPTS DINAMICOS DO P1 (binding real, ultimo dispositivo) ---
 	_prompt_label = _make_label("", 16, Color(0.75, 0.92, 1.0, 0.95), HORIZONTAL_ALIGNMENT_CENTER)
@@ -664,6 +727,40 @@ func _make_bar(pos: Vector2, sz: Vector2, bg_col: Color, fill_col: Color, mode: 
 	fl.set_corner_radius_all(3)
 	bar.add_theme_stylebox_override("fill", fl)
 	return bar
+
+# Barra S segmentada 420x22: fundo escuro com borda e 28 pontinhos
+# (ColorRect) da esquerda pra direita; quem acende em que ordem e o
+# _update_meter (P2 espelhado acende da direita). Retorna
+# [painel, segmentos, estilo do painel].
+func _make_meter(pos: Vector2, node_name: String) -> Array:
+	var panel := PanelContainer.new()
+	panel.name = node_name
+	panel.position = pos
+	panel.size = Vector2(420, 22)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.07, 0.08, 0.14, 0.92)
+	style.border_color = Color(0.75, 0.78, 0.88, 0.85)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	panel.add_theme_stylebox_override("panel", style)
+	var inner := Control.new()
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(inner)
+	var segments: Array[ColorRect] = []
+	var pad := 4.0
+	var gap := 2.0
+	var seg_w := (420.0 - pad * 2.0 - gap * float(METER_SEGMENTS - 1)) / float(METER_SEGMENTS)
+	for i in range(METER_SEGMENTS):
+		var seg := ColorRect.new()
+		seg.name = "Seg%02d" % i
+		seg.position = Vector2(pad + float(i) * (seg_w + gap), 4)
+		seg.size = Vector2(seg_w, 14)
+		seg.color = METER_SEG_OFF
+		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(seg)
+		segments.append(seg)
+	return [panel, segments, style]
 
 func _make_combo_box(pos: Vector2, align: HorizontalAlignment) -> VBoxContainer:
 	var box := VBoxContainer.new()

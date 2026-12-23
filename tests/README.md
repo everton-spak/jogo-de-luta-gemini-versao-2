@@ -335,3 +335,12 @@ pe/agachado, sobra vazia <=15px em pe/agachado e topo aereo
 corpo/pushbox e throw intactos, rasteiras e jump-ins coerentes
 (2026-12-23). Rode com
 `godot --headless --path . --script res://tests/test_cobertura_hurtbox.gd`.
+
+## Barra S-Groove
+
+`test_barra_s_groove.gd` (18 checagens): a barra de energia do HUD
+estilo S-Groove (escolha do autor em 2026-12-23) tem 28 segmentos
+que acendem um a um com o meter real — vazia, metade, quase cheia
+com fronteira parcial proporcional, cheia/MAX destacado, gasto
+apagando segmentos e P2 espelhado acendendo da direita. Rode com
+`godot --headless --path . --script res://tests/test_barra_s_groove.gd`.
