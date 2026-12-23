@@ -45,7 +45,9 @@ extends Resource
 @export var hurt_air_pos: Vector2 = Vector2.ZERO
 
 @export_group("Alinhamento visual do sprite")
-# Offset Y de DISPLAY do sprite (AnimatedSprite2D.offset), por
+# Offset Y de DISPLAY do sprite em PIXELS DO JOGO, por
+# (PostureComponent divide pela escala ao aplicar em
+# AnimatedSprite2D.offset, que e multiplicado pela escala.)
 # postura, pra prender os pes no chao sem mexer em hitbox, hurtbox,
 # corpo/pushbox, fisica ou hash de gameplay (sprite e cosmetico no
 # StateHash/snapshot). Medido em 2026-12-23: o sprite vazava abaixo

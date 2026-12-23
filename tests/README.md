@@ -318,7 +318,10 @@ corpo/pushbox intacto, sweep/LK agachado e jump-ins coerentes
 `test_alinhamento_visual.gd` (21 checagens): trava os offsets Y de
 display por personagem/postura/animacao (CharacterData sprite_y_* +
 sprite_anim_y_offsets, aplicados em AnimatedSprite2D.offset pelo
-PostureComponent), o corte do fundo das hitboxes agachadas
+PostureComponent, divididos pela escala do sprite ao aplicar —
+erro inicial aplicava o valor cru e o personagem flutuava no
+idle; o teste trava o pe RENDERIZADO perto do chao), o corte do
+fundo das hitboxes agachadas
 compartilhadas em y=130 com topo/borda/dano/janela preservados, e
 corpo/hurtbox/posicao base intactos (2026-12-23). Rode com
 `godot --headless --path . --script res://tests/test_alinhamento_visual.gd`.

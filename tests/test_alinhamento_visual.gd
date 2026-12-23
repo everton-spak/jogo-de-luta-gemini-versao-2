@@ -7,6 +7,12 @@ extends SceneTree
 # Medido antes: Balanced vazava +18px em pe e +20 agachado, ataques
 # no chao ate +80 (tatsumaki agachado, animacao em pe com
 # deslocamento visual da postura agachada).
+# ERRO corrigido depois: os valores declarados sao pixels do jogo,
+# mas AnimatedSprite2D.offset e multiplicado pela escala do sprite
+# (scale.y=3,00472); aplicar -18 cru levantava -54 na tela e o
+# personagem flutuava 38px no idle. PostureComponent divide pela
+# escala, e este teste trava o PE RENDERIZADO perto do chao, nao
+# so o valor cru do offset.
 # Junto, a pedido do autor: fundo da hitbox do LK agachado e do
 # sweep compartilhados (Zoner; Balanced tem override proprio)
 # cortado em y=130, topo e alcance horizontal preservados.
@@ -20,6 +26,29 @@ func check(cond: bool, nome: String) -> void:
 	print(("[OK] " if cond else "[FALHA] ") + nome)
 	if not cond:
 		falhas += 1
+
+
+# Pior fundo renderizado (pixel opaco mais baixo) da animacao
+# atual, em pixels do jogo relativos a origem: posicao do sprite
+# + escala * (offset + fundo da textura - metade da altura).
+func pior_fundo_renderizado(spr) -> float:
+	var pior := -9999.0
+	for f in spr.sprite_frames.get_frame_count(spr.animation):
+		var tex = spr.sprite_frames.get_frame_texture(spr.animation, f)
+		var img = tex.get_image()
+		var h: int = img.get_height()
+		var bottom := -1
+		for y in range(h - 1, -1, -1):
+			for x in img.get_width():
+				if img.get_pixel(x, y).a > 0.05:
+					bottom = y
+					break
+			if bottom >= 0:
+				break
+		var fundo: float = spr.position.y + spr.scale.y * \
+			(spr.offset.y + float(bottom + 1) - float(h) / 2.0)
+		pior = maxf(pior, fundo)
+	return pior
 
 func _init() -> void:
 	var balanced = load("res://data/characters/balanced.tres")
@@ -85,29 +114,33 @@ func _init() -> void:
 		return
 	pos1.apply("stand")
 	anim1.play("idle")
-	check(is_equal_approx(spr1.offset.y, -18.0),
-		"Balanced em pe: offset visual -18")
+	check(is_equal_approx(spr1.offset.y * spr1.scale.y, -18.0)
+		and absf(pior_fundo_renderizado(spr1) - 130.0) <= 2.0,
+		"Balanced em pe: -18px renderizados, pe no chao")
 	pos1.apply("crouch")
 	anim1.play("crouch_idle")
-	check(is_equal_approx(spr1.offset.y, -20.0),
-		"Balanced agachado: offset visual -20")
+	check(is_equal_approx(spr1.offset.y * spr1.scale.y, -20.0)
+		and absf(pior_fundo_renderizado(spr1) - 130.0) <= 2.0,
+		"Balanced agachado: -20px renderizados, pe no chao")
 	anim1.play("tatsumaki")
-	check(is_equal_approx(spr1.offset.y, -80.0),
-		"Balanced tatsumaki agachado: base + extra -80")
+	check(is_equal_approx(spr1.offset.y * spr1.scale.y, -80.0)
+		and absf(pior_fundo_renderizado(spr1) - 130.0) <= 2.0,
+		"Balanced tatsumaki agachado: -80px renderizados, pe no chao")
 	anim1.play("hadouken_crouch")
-	check(is_equal_approx(spr1.offset.y, -68.0),
-		"Balanced hadouken agachado: base + extra -68")
+	check(is_equal_approx(spr1.offset.y * spr1.scale.y, -68.0)
+		and absf(pior_fundo_renderizado(spr1) - 130.0) <= 2.0,
+		"Balanced hadouken agachado: -68px renderizados, pe no chao")
 	pos1.apply("stand")
 	anim1.play("tatsumaki")
-	check(is_equal_approx(spr1.offset.y, -18.0),
-		"Balanced tatsumaki em pe volta pra base -18")
+	check(is_equal_approx(spr1.offset.y * spr1.scale.y, -18.0),
+		"Balanced tatsumaki em pe volta pra base -18px")
 	pos1.apply("air")
 	anim1.play("jump_neutral")
 	check(is_equal_approx(spr1.offset.y, 0.0),
 		"Balanced no ar: sem offset (leitura do pulo preservada)")
 	anim1.play("fall")
-	check(is_equal_approx(spr1.offset.y, -30.0),
-		"Balanced fall: extra -30")
+	check(is_equal_approx(spr1.offset.y * spr1.scale.y, -30.0),
+		"Balanced fall: extra -30px renderizados")
 	# Gameplay intacto: corpo, hurtbox e posicao do sprite na cena
 	# nao mudam com o offset de display.
 	check(pos1.stand_size == Vector2(125, 305.5)
@@ -122,7 +155,8 @@ func _init() -> void:
 	p1.apply_character(zoner)
 	pos1.apply("crouch")
 	anim1.play("crouch_idle")
-	check(is_equal_approx(spr1.offset.y, -20.0),
-		"trocar personagem reaplica offset visual")
+	check(is_equal_approx(spr1.offset.y * spr1.scale.y, -20.0)
+		and absf(pior_fundo_renderizado(spr1) - 130.0) <= 2.0,
+		"trocar personagem reaplica offset, pe no chao")
 	print("TESTE ALINHAMENTO VISUAL: %d checagens, %d falhas" % [total, falhas])
 	quit(1 if falhas > 0 else 0)

@@ -156,7 +156,13 @@ func refresh_sprite_offset() -> void:
 	var key := current_posture + ":" + anim
 	if _sprite_anim_y_offsets.has(key):
 		extra = float(_sprite_anim_y_offsets[key])
-	sprite.offset.y = float(_sprite_y_by_posture.get(current_posture, 0.0)) + extra
+	# Valores declarados em pixels do jogo; AnimatedSprite2D.offset e
+	# em coordenadas locais da textura e e multiplicado pela escala
+	# do sprite ao renderizar, entao divide pela escala pra o pe
+	# renderizado andar exatamente o declarado (erro de 2026-12-23:
+	# -18 virava -54 na tela e o personagem flutuava no idle).
+	var escala_y := sprite.scale.y if sprite.scale.y != 0.0 else 1.0
+	sprite.offset.y = (float(_sprite_y_by_posture.get(current_posture, 0.0)) + extra) / escala_y
 
 func get_sprite_y() -> float:
 	return sprite.position.y if sprite else 0.0
