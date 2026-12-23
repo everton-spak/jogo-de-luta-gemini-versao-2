@@ -344,3 +344,20 @@ que acendem um a um com o meter real — vazia, metade, quase cheia
 com fronteira parcial proporcional, cheia/MAX destacado, gasto
 apagando segmentos e P2 espelhado acendendo da direita. Rode com
 `godot --headless --path . --script res://tests/test_barra_s_groove.gd`.
+
+## Stance de combate declarada em dados
+
+`test_stance_declarada.gd` (36 checagens): a dimensao de stance
+(ideia do Black Trigram, aprovada em 2026-12-23) — Balanced/Zoner
+com stance unica "base" e os 33 golpes folha no pool, validador
+`tools/validate_stances.gd` sem erros no projeto e pegando erros
+plantados (stance inicial inexistente, golpe fantasma, stance
+vazia, golpe fora de qualquer pool, estado de troca inexistente),
+lutador sintetico de duas stances com pools diferentes e golpe
+universal, troca permitida em neutro e recusada em
+ataque/hitstun/blockstun/K.O., golpe fora do pool recusado no gate
+e em transicao direta sem gastar meter, hash mudando com a stance,
+snapshot restaurando a stance exata com re-simulacao convergente,
+reset de round voltando pra inicial e debug mostrando a stance.
+Rode com
+`godot --headless --fixed-fps 60 --path . --script res://tests/test_stance_declarada.gd`.

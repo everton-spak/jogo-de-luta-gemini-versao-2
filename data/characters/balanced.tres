@@ -39,6 +39,10 @@ move_data_overrides = {
 "CrouchLightKick": "res://data/moves/balanced_crouch_light_kick.tres",
 "CrouchHeavyKick": "res://data/moves/balanced_crouch_heavy_kick.tres"
 }
+initial_stance = "base"
+stances = {"base": {"name": "Base", "moves": ["StandLightPunch", "StandLightKick", "StandHeavyPunch", "StandHeavyKick", "StandHadoukenLight", "StandHadoukenHeavy", "StandTatsumakiLight", "StandTatsumakiHeavy", "StandJoudanLight", "StandJoudanHeavy", "CrouchLightPunch", "CrouchLightKick", "CrouchHeavyPunch", "CrouchHeavyKick", "CrouchHadoukenLight", "CrouchHadoukenHeavy", "CrouchTatsumakiLight", "CrouchTatsumakiHeavy", "AirLightPunch", "AirLightKick", "AirHeavyPunch", "AirHeavyKick", "AirHadoukenLight", "AirHadoukenHeavy", "AirTatsumakiLight", "AirTatsumakiHeavy", "AirDivekickLight", "AirDivekickHeavy", "ShoryukenLight", "ShoryukenHeavy", "NormalThrowState", "SuperThrowState", "HybridDashState"]}}
+stance_universal_moves = []
+stance_switch_states = ["IdleState", "WalkState", "RunState", "CrouchState"]
 hurt_stand_size = Vector2(166, 315)
 hurt_stand_pos = Vector2(0, -27.5)
 hurt_crouch_size = Vector2(160, 205)

@@ -153,6 +153,10 @@ func _build_fighter_debug(fighter: Fighter, index: int) -> String:
 		var dir_str = "→ Direita" if facing.current_facing > 0 else "← Esquerda"
 		s += _prop("Facing", dir_str)
 	
+	# Stance de combate (dimensao declarada no CharacterData)
+	if "current_stance_id" in fighter:
+		s += _prop("Stance", "[color=#88ffcc]%s[/color]" % fighter.current_stance_id)
+
 	# Combo Scaling
 	var combo = fighter.get_component("ScalingComboComponent")
 	if combo and combo is ScalingComboComponent:

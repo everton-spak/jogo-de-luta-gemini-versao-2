@@ -31,6 +31,22 @@ extends Resource
 # quando este personagem e aplicado (Fighter.apply_character).
 @export var move_data_overrides: Dictionary = {}
 
+
+@export_group("Stances de combate (dimensao declarada)")
+# Stance de COMBATE (ideia do Black Trigram, aprovada em
+# 2026-12-23): nao confundir com stance_dim da FSM, que e a
+# postura fisica (ground/air/crouch). Aqui o personagem declara
+# as stances que tem, o pool de golpes (nomes dos estados folha
+# de ataque) permitido em cada uma, os golpes universais (valem
+# em qualquer stance) e os estados neutros em que a troca e
+# permitida. Balanced/Zoner declaram uma stance unica "base"
+# com todos os golpes atuais: comportamento identico ao de
+# antes. Lutador futuro de postura declara duas ou mais e
+# nasce sem codigo novo; a troca em si (input) e decisao dele.
+@export var initial_stance: String = "base"
+@export var stances: Dictionary = {"base": {"name": "Base", "moves": ["StandLightPunch", "StandLightKick", "StandHeavyPunch", "StandHeavyKick", "StandHadoukenLight", "StandHadoukenHeavy", "StandTatsumakiLight", "StandTatsumakiHeavy", "StandJoudanLight", "StandJoudanHeavy", "CrouchLightPunch", "CrouchLightKick", "CrouchHeavyPunch", "CrouchHeavyKick", "CrouchHadoukenLight", "CrouchHadoukenHeavy", "CrouchTatsumakiLight", "CrouchTatsumakiHeavy", "AirLightPunch", "AirLightKick", "AirHeavyPunch", "AirHeavyKick", "AirHadoukenLight", "AirHadoukenHeavy", "AirTatsumakiLight", "AirTatsumakiHeavy", "AirDivekickLight", "AirDivekickHeavy", "ShoryukenLight", "ShoryukenHeavy", "NormalThrowState", "SuperThrowState", "HybridDashState"]}}
+@export var stance_universal_moves: Array = []
+@export var stance_switch_states: Array = ["IdleState", "WalkState", "RunState", "CrouchState"]
 @export_group("Hurtbox por postura")
 # Geometria da hurtbox do personagem (fase 5 das caixas do Ryu,
 # 2026-12-23): Balanced acompanha o SHINRYU 2.0, Zoner mantem a
@@ -101,3 +117,46 @@ func damage_multiplier_vs(other: CharacterData) -> float:
 		return 1.0
 	var net := advantage_over(other) - other.advantage_over(self)
 	return 1.0 + TRIANGLE_WEIGHT * net
+
+# --- Stances de combate (consulta pura dos dados declarados) ---
+
+func stance_ids() -> Array:
+	var ids: Array = []
+	for id in stances.keys():
+		ids.append(String(id))
+	ids.sort()
+	return ids
+
+func has_stance(stance_id: String) -> bool:
+	return stances.has(stance_id)
+
+func stance_display_name(stance_id: String) -> String:
+	var def = stances.get(stance_id, {})
+	if typeof(def) == TYPE_DICTIONARY:
+		return String(def.get("name", stance_id))
+	return stance_id
+
+func stance_moves(stance_id: String) -> Array:
+	var def = stances.get(stance_id, {})
+	if typeof(def) == TYPE_DICTIONARY \
+			and typeof(def.get("moves", [])) == TYPE_ARRAY:
+		return def["moves"]
+	return []
+
+# Golpe permitido na stance: pool dela ou universal declarado.
+func move_allowed_in_stance(move_name: String, stance_id: String) -> bool:
+	if move_name in stance_universal_moves:
+		return true
+	return move_name in stance_moves(stance_id)
+
+# Todos os golpes declarados em alguma stance ou como universais.
+func all_declared_moves() -> Array:
+	var out: Array = []
+	for stance_id in stance_ids():
+		for move_name in stance_moves(stance_id):
+			if not String(move_name) in out:
+				out.append(String(move_name))
+	for move_name in stance_universal_moves:
+		if not String(move_name) in out:
+			out.append(String(move_name))
+	return out

@@ -24,6 +24,9 @@ const SimPhysicsScript := preload("res://components/game/SimPhysics.gd")
 # qualquer cena/teste que nao passe pela selecao continuar igual.
 var character_data: CharacterData = null
 var character_id: String = "balanced"
+# Stance de combate atual (dimensao declarada no CharacterData).
+# Entra no snapshot pela reflexao de variaveis e no StateHash.
+var current_stance_id: String = "base"
 var _original_move_data: Dictionary = {}
 var _base_sprite_modulate: Color = Color.WHITE
 var _base_sprite_captured: bool = false
@@ -290,6 +293,7 @@ func apply_character(data: CharacterData) -> void:
 		return
 	character_data = data
 	character_id = data.character_id
+	reset_stance()
 	var health := get_component("HealthComponent") as HealthComponent
 	if health:
 		health.set_max_health(data.max_health)
@@ -328,6 +332,44 @@ func _collect_states(node: Node, out: Array) -> void:
 		out.append(node)
 	for child in node.get_children():
 		_collect_states(child, out)
+
+
+# ==========================================
+# Stance de combate (dimensao declarada em dados)
+# ==========================================
+# A troca so acontece em estado neutro declarado
+# (stance_switch_states) e com tier 0: ataque, hitstun,
+# blockstun, K.O. e dodge (tier >= 1) recusam. Sem input novo
+# nesta etapa: Balanced/Zoner tem stance unica; o metodo e a
+# API testavel pro lutador futuro de postura.
+
+func reset_stance() -> void:
+	current_stance_id = character_data.initial_stance \
+		if character_data else "base"
+
+func stance_allows_move(move_name: String) -> bool:
+	if character_data == null:
+		return true
+	return character_data.move_allowed_in_stance(
+		move_name, current_stance_id)
+
+func can_switch_stance(stance_id: String) -> bool:
+	if character_data == null or not character_data.has_stance(stance_id):
+		return false
+	if stance_id == current_stance_id:
+		return true
+	var leaf = root_fsm.get_active_leaf() if root_fsm else null
+	if leaf == null:
+		return false
+	if not String(leaf.name) in character_data.stance_switch_states:
+		return false
+	return int(leaf.cancel_tier_dim) == 0
+
+func switch_stance(stance_id: String) -> bool:
+	if not can_switch_stance(stance_id):
+		return false
+	current_stance_id = stance_id
+	return true
 
 # ==========================================
 # 🌉 A PONTE PARA OS COMPONENTES

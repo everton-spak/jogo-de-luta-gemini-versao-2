@@ -9,7 +9,8 @@ extends RefCounted
 #
 # Entra: fase/round/vitorias/timer, e por lutador personagem,
 # posicao, velocidade, HP, barras (meter/guard/stun), facing,
-# estado ativo da FSM + frames nele, tags, flags de air dash/wall
+# estado ativo da FSM + frames nele, stance de combate, tags,
+# flags de air dash/wall
 # cling e projeteis vivos (dono, posicao, velocidade, golpe).
 # Fora: cosmetico (camera, VFX, HUD, sprite) e relogio absoluto.
 # Floats quantizados em centesimos de pixel. Desde a etapa 4 a
@@ -46,6 +47,7 @@ static func _fighter_part(fighter: Fighter, mirror: bool) -> String:
 	tags.sort()
 	return "|".join([
 		fighter.character_id,
+		fighter.current_stance_id,
 		_q(pos.x), _q(pos.y), _q(vel.x), _q(vel.y),
 		str(int(hp.current_health)) if hp else "?",
 		_q(_bar(fighter, "MeterBar")),

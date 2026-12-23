@@ -958,6 +958,8 @@ func _reset_single_fighter(f: Fighter, spawn_pos: Vector2, initial_dir: float) -
 	if not f or not is_instance_valid(f):
 		return
 	f.set_sim_position(spawn_pos)
+	if f.has_method("reset_stance"):
+		f.reset_stance()
 	f.velocity = Vector2.ZERO
 	if "pre_slide_velocity" in f:
 		f.pre_slide_velocity = Vector2.ZERO

@@ -164,6 +164,16 @@ func passes_cancel_gate(query: Dictionary) -> bool:
 	if from_leaf == null or to_leaf == null:
 		return true
 
+	# Gate de stance: golpe fora do pool da stance atual e
+	# recusado antes do cancel, sem gastar meter nem entrar
+	# em estado de ataque. So folhas de ataque (tier 1..4);
+	# movimento/defesa/reacao nao sao gateados por stance.
+	if int(to_leaf.cancel_tier_dim) >= 1 \
+			and int(to_leaf.cancel_tier_dim) <= 4 and fighter \
+			and fighter.has_method("stance_allows_move") \
+			and not fighter.stance_allows_move(String(to_leaf.name)):
+		return false
+
 	if _cancel == null:
 		_cancel = get_component("CancelComponent") as CancelComponent
 
@@ -220,6 +230,22 @@ func get_tags() -> Array[String]:
 func get_machine_tags() -> Array[String]: return []
 
 func change_state(new_state_name: String, payload: Dictionary = {}) -> void:
+	# Mesma trava do gate de stance pra transicoes diretas que
+	# nao passam por query (ex.: SuperThrow via ChargeCancel):
+	# folha de ataque fora do pool nao entra.
+	var alvo: State = sub_components.get(new_state_name) as State
+	if alvo == null:
+		alvo = find_state_recursive(new_state_name)
+	var alvo_folha := alvo != null
+	if alvo != null:
+		for filho in alvo.get_children():
+			if filho is State:
+				alvo_folha = false
+	if alvo_folha and int(alvo.cancel_tier_dim) >= 1 \
+			and int(alvo.cancel_tier_dim) <= 4 and fighter \
+			and fighter.has_method("stance_allows_move") \
+			and not fighter.stance_allows_move(new_state_name):
+		return
 	# 👇 ADICIONE ESTA LINHA PARA DEBUG
 	#print("Trying to enter state: ", new_state_name)
 	if sub_components.has(new_state_name):
