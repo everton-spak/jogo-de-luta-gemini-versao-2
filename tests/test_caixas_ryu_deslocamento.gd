@@ -67,8 +67,8 @@ func _init() -> void:
 		if estado == "StandHeavyPunch":
 			centro = over.offset_close
 			tamanho = over.size_close
-			check(over.offset_far == base.offset_far and over.size_far == base.size_far,
-				"HP perto: variante longe compartilhada identica")
+			check(over.offset_far == Vector2(162, -121) and over.size_far == Vector2(103, 63),
+				"HP longe: leitura Ryu fase 2, borda preservada")
 			check(over.hitbox_offset == base.hitbox_offset
 				and over.hitbox_size == base.hitbox_size,
 				"HP perto: hitbox base identica")

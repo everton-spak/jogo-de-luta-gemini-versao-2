@@ -277,3 +277,12 @@ data/cancel/janela ativa identicos ao compartilhado, Zoner sem esses
 overrides, sweep/LK agachado sobrepondo hurtbox em pe e agachada e
 jump-ins coerentes. Sem pacote de alcance. Rode com
 `godot --headless --path . --script res://tests/test_caixas_ryu_deslocamento.gd`.
+
+## Caixas Ryu fase 2: normais em pe
+
+`test_caixas_ryu_fase2.gd` (34 checagens): trava os overrides do
+Balanced dos normais em pe com centro Y/altura do SHINRYU 2.0 e
+largura/borda de alcance preservadas (2026-12-23), dano/frame/
+cancel/janela identicos ao compartilhado, Zoner sem esses overrides
+e HK perto mantido sem inventar caixa (sem acao 245 no AIR). Rode com
+`godot --headless --path . --script res://tests/test_caixas_ryu_fase2.gd`.

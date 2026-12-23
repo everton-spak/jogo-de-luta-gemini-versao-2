@@ -13,6 +13,9 @@ max_health = 1000
 counter_hit_multiplier = 1.0
 tint = Color(1, 1, 1, 1)
 move_data_overrides = {
+"StandLightPunch": "res://data/moves/balanced_stand_light_punch.tres",
+"StandLightKick": "res://data/moves/balanced_stand_light_kick.tres",
+"StandHeavyKick": "res://data/moves/balanced_stand_heavy_kick.tres",
 "StandHeavyPunch": "res://data/moves/balanced_stand_heavy_punch.tres",
 "AirLightPunch": "res://data/moves/balanced_air_light_punch.tres",
 "AirHeavyPunch": "res://data/moves/balanced_air_heavy_punch.tres",
