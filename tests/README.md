@@ -361,3 +361,24 @@ snapshot restaurando a stance exata com re-simulacao convergente,
 reset de round voltando pra inicial e debug mostrando a stance.
 Rode com
 `godot --headless --fixed-fps 60 --path . --script res://tests/test_stance_declarada.gd`.
+
+## Condicoes nomeadas com escopo
+
+`test_condicoes_nomeadas.gd` (30 checagens): o registro de
+condicoes nomeadas (ideia do Fray, aprovada em 2026-12-24) —
+condicoes declaradas em dados no CharacterData (escopo global
+`conditions`, sobrescrita local por stance em
+`stance_condition_overrides` so com `override: true`, papel em
+`condition_usage` separando pre-requisito de avanco), inversao
+(`not`) e referencia explicita ao global, validador
+`tools/validate_conditions.gd` sem erros no projeto e pegando
+erros plantados (condicao desconhecida no uso/referencia,
+duplicada no uso, fonte invalida, sombreamento nao declarado,
+sobrescrita em stance/condicao inexistente), resolucao
+global/local com lutador sintetico, carga direcional e pool
+lidos pelo registro, pre-requisito verdadeiro sem virar avanco,
+aterrissagem do FallState pelo avanco `no_chao` e snapshot com
+re-simulacao convergente. Balanced/Zoner declaram o padrao sem
+sobrescrita: comportamento identico.
+Rode com
+`godot --headless --fixed-fps 60 --path . --script res://tests/test_condicoes_nomeadas.gd`.

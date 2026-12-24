@@ -15,9 +15,10 @@ func _ready() -> void:
 	buffer_window_msec = 350
 
 func check_execution_query(buffer: InputBuffer) -> Dictionary:
-	if fighter and not fighter.is_on_floor():
+	if fighter and not fighter.check_condition("no_chao"):
 		return {}
-	if not buffer.charge or not buffer.charge.is_dir_charge_ready("B", charge_msec):
+	if not fighter or not fighter.check_condition("carga_pronta",
+			{"dir": "B", "msec": charge_msec}):
 		return {}
 	var dir_string := buffer.interpreter.get_direction_string() if buffer.interpreter else "N"
 	if not ("F" in dir_string):

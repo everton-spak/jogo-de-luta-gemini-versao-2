@@ -350,20 +350,35 @@ func reset_stance() -> void:
 func stance_allows_move(move_name: String) -> bool:
 	if character_data == null:
 		return true
-	return character_data.move_allowed_in_stance(
-		move_name, current_stance_id)
+	return check_condition("golpe_no_pool", {"move": move_name})
 
 func can_switch_stance(stance_id: String) -> bool:
 	if character_data == null or not character_data.has_stance(stance_id):
 		return false
 	if stance_id == current_stance_id:
 		return true
-	var leaf = root_fsm.get_active_leaf() if root_fsm else null
-	if leaf == null:
+	return check_condition("pode_trocar_stance")
+
+# ==========================================
+# Condicoes nomeadas com escopo (registro do Fray)
+# ==========================================
+# check_condition le a condicao pelo nome (pre-requisito: o
+# gate decide). condition_advance_ready so e verdadeiro se a
+# condicao foi declarada como avanco em condition_usage E esta
+# verdadeira agora: pre-requisito nao dispara sozinho.
+# Declaracao em CharacterData.conditions (global) com
+# sobrescrita local por stance; leitura derivada de estado ja
+# snapshotado, sem estado proprio no registro.
+
+func check_condition(cond_name: String,
+		context: Dictionary = {}) -> bool:
+	return ConditionRegistry.evaluate(self, cond_name, context)
+
+func condition_advance_ready(cond_name: String,
+		context: Dictionary = {}) -> bool:
+	if not ConditionRegistry.is_advance(character_data, cond_name):
 		return false
-	if not String(leaf.name) in character_data.stance_switch_states:
-		return false
-	return int(leaf.cancel_tier_dim) == 0
+	return check_condition(cond_name, context)
 
 func switch_stance(stance_id: String) -> bool:
 	if not can_switch_stance(stance_id):

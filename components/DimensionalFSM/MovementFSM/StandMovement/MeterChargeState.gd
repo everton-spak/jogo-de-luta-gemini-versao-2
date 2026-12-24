@@ -79,7 +79,7 @@ func physics_update(delta: float) -> void:
 		return
 
 	# Mantém colado no chão (sem deslizar).
-	if fighter.is_on_floor():
+	if fighter.check_condition("no_chao"):
 		fighter.velocity = Vector2.ZERO
 
 	# Soltou algum dos botões? Sai.

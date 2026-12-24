@@ -47,6 +47,19 @@ extends Resource
 @export var stances: Dictionary = {"base": {"name": "Base", "moves": ["StandLightPunch", "StandLightKick", "StandHeavyPunch", "StandHeavyKick", "StandHadoukenLight", "StandHadoukenHeavy", "StandTatsumakiLight", "StandTatsumakiHeavy", "StandJoudanLight", "StandJoudanHeavy", "CrouchLightPunch", "CrouchLightKick", "CrouchHeavyPunch", "CrouchHeavyKick", "CrouchHadoukenLight", "CrouchHadoukenHeavy", "CrouchTatsumakiLight", "CrouchTatsumakiHeavy", "AirLightPunch", "AirLightKick", "AirHeavyPunch", "AirHeavyKick", "AirHadoukenLight", "AirHadoukenHeavy", "AirTatsumakiLight", "AirTatsumakiHeavy", "AirDivekickLight", "AirDivekickHeavy", "ShoryukenLight", "ShoryukenHeavy", "NormalThrowState", "SuperThrowState", "HybridDashState"]}}
 @export var stance_universal_moves: Array = []
 @export var stance_switch_states: Array = ["IdleState", "WalkState", "RunState", "CrouchState"]
+@export_group("Condicoes nomeadas com escopo")
+# Registro de condicoes (ideia do Fray, aprovada em
+# 2026-12-24): conditions e o escopo GLOBAL do lutador
+# (nome -> {source, parametros}); stance_condition_overrides
+# e a sobrescrita LOCAL por stance (stance -> nome -> definicao
+# com "override": true, senao o validador acusa sombreamento
+# nao declarado); condition_usage separa pre-requisito (so
+# permite, gate le) de avanco (dispara sozinho no tick).
+# Fontes validas e padroes em ConditionRegistry. Balanced/
+# Zoner declaram o padrao sem sobrescrita: mesmo comportamento.
+@export var conditions: Dictionary = {"no_chao": {"source": "on_floor"}, "em_neutro": {"source": "neutral_tag"}, "pode_trocar_stance": {"source": "stance_switch_state"}, "golpe_no_pool": {"source": "move_in_pool"}, "medidor_cheio": {"source": "meter_at_least", "amount": 100.0}, "carga_pronta": {"source": "dir_charge_ready", "dir": "B", "msec": 600.0}}
+@export var stance_condition_overrides: Dictionary = {}
+@export var condition_usage: Dictionary = {"prerequisite": ["em_neutro", "pode_trocar_stance", "golpe_no_pool", "medidor_cheio", "carga_pronta"], "advance": ["no_chao"]}
 @export_group("Hurtbox por postura")
 # Geometria da hurtbox do personagem (fase 5 das caixas do Ryu,
 # 2026-12-23): Balanced acompanha o SHINRYU 2.0, Zoner mantem a

@@ -97,7 +97,8 @@ func physics_update(delta: float) -> void:
 		return
 
 	# Aterrissagem no chão (suporta aterrizar agachado segurando baixo, igual ao AirAttack)
-	if fighter.is_on_floor():
+	# Avanco declarado: no_chao verdadeiro dispara sozinho.
+	if fighter.condition_advance_ready("no_chao"):
 		_handle_landing()
 		return
 
