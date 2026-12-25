@@ -9,6 +9,7 @@ active_frames = 55
 recovery_frames = 0
 active_frames_close = 0
 recovery_frames_close = 0
+whiff_recovery_multiplier = 1.0
 animation_name = "shoryuken"
 recovery_state = ""
 charge_pause_frame = -1

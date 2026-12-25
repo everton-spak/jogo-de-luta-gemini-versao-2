@@ -36,6 +36,14 @@ extends Resource
 @export var recovery_frames: int = 0
 @export var active_frames_close: int = 0
 @export var recovery_frames_close: int = 0
+# Whiff-lag declarativo (ideia do Rivals of Aether, aprovada em
+# 2026-12-25): multiplicador da recovery quando o golpe termina
+# sem contato (nem hit, nem block). 1.0 = comportamento atual;
+# nenhum golpe real usa outro valor ainda (decisao golpe a golpe
+# do autor). Recovery efetiva no whiff = round(recovery * mult),
+# frames inteiros. Startup/active nao mudam; cancel segue as
+# regras atuais. Faixa valida 1.0..2.0 (tools/validate_whiff_lag.gd).
+@export var whiff_recovery_multiplier: float = 1.0
 
 @export_group("Animação")
 @export var animation_name: String = ""

@@ -382,3 +382,22 @@ re-simulacao convergente. Balanced/Zoner declaram o padrao sem
 sobrescrita: comportamento identico.
 Rode com
 `godot --headless --fixed-fps 60 --path . --script res://tests/test_condicoes_nomeadas.gd`.
+
+## Whiff-lag declarativo por golpe
+
+`test_whiff_lag.gd` (24 checagens): o whiff-lag declarativo
+(ideia do Rivals of Aether, aprovada em 2026-12-25) —
+`whiff_recovery_multiplier` no .tres com padrao neutro 1.0
+nos 64 golpes reais (nenhum com whiff-lag ativo), conta
+round(recovery x mult) com .5 pra cima, sintetico 1.5
+alongando so a recovery sem contato no corpo-a-corpo
+(StandLightPunch far 31f -> 44f) e no projétil
+(StandHadoukenLight 59f -> 67f), hit e block sem alongar,
+contato real voltando a recovery efetiva pra normal,
+validador `tools/validate_whiff_lag.gd` sem erros no
+projeto e pegando mult fora da faixa 1.0..2.0, ausente e
+sem recovery (aviso), painel F11 mostrando recovery no
+whiff e multiplicador, e snapshot no meio da recovery
+alongada restaurando golpe/whiff/recovery efetiva com
+re-simulacao convergente. Rode com
+`godot --headless --fixed-fps 60 --path . --script res://tests/test_whiff_lag.gd`.

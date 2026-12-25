@@ -26,6 +26,10 @@ extends Component
 # Refs cacheadas
 var hitbox: Component
 var facing: Component
+# Resultado de contato do golpe atual (whiff/hit/block) mora no
+# CancelComponent (cancel por resultado etapa 1); o whiff-lag le
+# de la, sem rastrear contato por fora.
+var cancel: Component
 
 # Lifecycle state (válido entre begin/end)
 # Tipado como Node pra evitar ciclo State ↔ AttackComponent no parser do GDScript.
@@ -41,6 +45,11 @@ var _recovered: bool = false
 var _variant: String = ""
 var _active_frames: int = 0
 var _recovery_frames: int = 0
+# Whiff-lag declarativo (Rivals of Aether, 2026-12-25): mult do
+# .tres e recovery efetiva se o golpe nao fizer contato,
+# resolvidos no begin (variante close/far incluida). 1.0 = neutro.
+var _whiff_multiplier: float = 1.0
+var _whiff_recovery_frames: int = 0
 # Ultimo tick_blocked foi com a pausa de carga engajada (relogio
 # congelado pela carga). Lido no hitstop_resumed.
 var _charge_clock_paused: bool = false
@@ -52,6 +61,7 @@ var _hitstop_clock_override: bool = false
 func _on_initialized() -> void:
 	hitbox = get_component("HitboxComponent")
 	facing = get_component("FacingComponent")
+	cancel = get_component("CancelComponent")
 
 # ==========================================
 # API pública chamada pelo State (via AttackStateBase ou enter() custom)
@@ -75,6 +85,9 @@ func begin(state) -> void:
 		if is_near and state.active_frames_close > 0:
 			_active_frames = state.active_frames_close
 			_recovery_frames = state.recovery_frames_close
+	_whiff_multiplier = float(state.whiff_recovery_multiplier)
+	_whiff_recovery_frames = whiff_recovery_for(
+		_recovery_frames, _whiff_multiplier)
 
 	state._apply_enter_velocity()
 	state._select_and_play_animation()
@@ -115,11 +128,13 @@ func tick(delta: float) -> bool:
 				return true
 		return false
 
-	# Fase 3: recovery
+	# Fase 3: recovery (efetiva: alongada no whiff se o .tres
+	# declarar multiplicador > 1.0 e nao houve contato)
 	if not _recovered:
 		_state._during_recovery(delta)
 		_advance_clock()
-		if _clock >= _state.startup_frames + _active_frames + _recovery_frames:
+		if _clock >= _state.startup_frames + _active_frames \
+				+ effective_recovery_frames():
 			_recovered = true
 			_state._on_recovered()
 			return true
@@ -196,6 +211,38 @@ func current_active_frames() -> int:
 
 func current_recovery_frames() -> int:
 	return _recovery_frames
+
+# Recovery efetiva no whiff: round(recovery * mult), frames
+# inteiros, arredondamento .5 pra cima (round do GDScript).
+# Mult <= 1.0 ou recovery 0 = recovery normal (golpe sem
+# recovery nao alonga). Estatico e puro: o ProjectileAttackState
+# usa a mesma conta.
+static func whiff_recovery_for(recovery: int, mult: float) -> int:
+	if mult <= 1.0 or recovery <= 0:
+		return recovery
+	return int(round(float(recovery) * mult))
+
+# Contato do golpe atual: hit ou block no CancelComponent.
+# Trade conta contato (a resolucao confirma hit/block dos dois).
+func contact_made() -> bool:
+	if cancel == null or not cancel.has_method("contact_result"):
+		return false
+	return String(cancel.contact_result()) in ["hit", "block"]
+
+# Recovery que vale agora: normal se fez contato (ou mult
+# neutro), alongada enquanto for whiff. Contato tardio durante
+# a recovery alongada (ex.: projétil) volta pra normal e o
+# golpe encerra no tick seguinte a checagem.
+func effective_recovery_frames() -> int:
+	if _whiff_multiplier <= 1.0 or contact_made():
+		return _recovery_frames
+	return _whiff_recovery_frames
+
+func current_whiff_multiplier() -> float:
+	return _whiff_multiplier
+
+func current_whiff_recovery_frames() -> int:
+	return _whiff_recovery_frames
 
 # ==========================================
 # Lógica DEFAULT dos hooks do State.

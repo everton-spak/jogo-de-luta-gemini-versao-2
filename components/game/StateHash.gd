@@ -45,6 +45,16 @@ static func _fighter_part(fighter: Fighter, mirror: bool) -> String:
 	var leaf = fsm.get_active_leaf() if fsm and fsm.has_method("get_active_leaf") else null
 	var tags: Array = fsm.get_tags() if fsm else []
 	tags.sort()
+	# Whiff-lag: resultado de contato e recovery efetiva do
+	# golpe rodando distinguem whiff alongado de recovery normal.
+	var cancel_comp = fighter.get_component("CancelComponent")
+	var contato := String(cancel_comp.contact_result()) \
+		if cancel_comp and cancel_comp.has_method("contact_result") \
+		else "?"
+	var atk_comp = fighter.get_component("AttackComponent")
+	var recovery_efetiva := str(int(atk_comp.effective_recovery_frames())) \
+		if atk_comp and atk_comp.has_method("effective_recovery_frames") \
+		and atk_comp.current_move_state() != null else "-"
 	return "|".join([
 		fighter.character_id,
 		fighter.current_stance_id,
@@ -60,6 +70,8 @@ static func _fighter_part(fighter: Fighter, mirror: bool) -> String:
 		"1" if fighter.air_dash_used else "0",
 		"1" if fighter.wall_cling_used else "0",
 		"1" if fighter.is_on_floor() else "0",
+		contato,
+		recovery_efetiva,
 	])
 
 static func _projectiles_part(mm: MatchManager, mirror: bool) -> String:

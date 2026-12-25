@@ -30,6 +30,11 @@ var _spawned: bool = false
 # True na fase de recovery pos-animacao (lido pela IA pra punish).
 var _in_recovery: bool = false
 var _clock: int = 0
+# Whiff-lag declarativo: recovery efetiva sem contato, resolvida
+# no enter. Contato do projétil (hit/block) confirma no
+# CancelComponent do dono; se chegar durante a recovery
+# alongada, a efetiva volta pra normal. 1.0 = neutro.
+var _whiff_recovery_frames: int = 0
 # Hitstop expirou com a pausa de carga engajada: o play() despausava
 # a animacao de vez, entao o relogio segue avancando durante a carga
 # ate o release (ver State.hitstop_resumed).
@@ -40,6 +45,8 @@ func enter(_payload: Dictionary = {}) -> void:
 	_spawned = false
 	_in_recovery = false
 	_clock = 0
+	_whiff_recovery_frames = AttackComponent.whiff_recovery_for(
+		recovery_frames, whiff_recovery_multiplier)
 	_hitstop_clock_override = false
 	_reset_charge()
 	# Stand/crouch zeram momentum; air mantém
@@ -93,8 +100,21 @@ func physics_update(delta: float) -> void:
 	if recovery_frames > 0 and _clock >= startup_frames + active_frames:
 		_in_recovery = true
 
-	if _clock >= startup_frames + active_frames + recovery_frames:
+	if _clock >= startup_frames + active_frames \
+			+ effective_recovery_frames():
 		transition_requested.emit(_resolve_recovery_state(), {})
+
+# Recovery que vale agora (whiff-lag): normal com contato
+# confirmado (hit/block), alongada enquanto for whiff.
+func effective_recovery_frames() -> int:
+	if whiff_recovery_multiplier <= 1.0:
+		return recovery_frames
+	var cancel = fighter.get_component("CancelComponent") \
+		if fighter else null
+	if cancel and cancel.has_method("contact_result") \
+			and String(cancel.contact_result()) in ["hit", "block"]:
+		return recovery_frames
+	return _whiff_recovery_frames
 
 func _resolve_recovery_state() -> String:
 	if recovery_state != "":

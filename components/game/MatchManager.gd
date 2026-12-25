@@ -1506,11 +1506,20 @@ func _fd_start_record(leaf) -> Dictionary:
 	var active_tres := int(md.active_frames) if md else int(leaf.get("active_frames"))
 	var recovery_tres := int(md.recovery_frames) if md else int(leaf.get("recovery_frames"))
 	var variant := ""
+	# Whiff-lag declarativo: mult do .tres e recovery efetiva
+	# no whiff (variante resolvida), pro painel F11 mostrar ao
+	# lado da recovery normal.
+	var whiff_mult := float(md.whiff_recovery_multiplier) if md \
+		else float(leaf.get("whiff_recovery_multiplier"))
+	var whiff_recovery := AttackComponent.whiff_recovery_for(
+		recovery_tres, whiff_mult)
 	var atk = fighter_p1.get_component("AttackComponent") if fighter_p1 else null
 	if atk and atk.has_method("current_move_state") and atk.current_move_state() == leaf:
 		active_tres = atk.current_active_frames()
 		recovery_tres = atk.current_recovery_frames()
 		variant = atk.current_variant()
+		whiff_mult = atk.current_whiff_multiplier()
+		whiff_recovery = atk.current_whiff_recovery_frames()
 	var rec := {
 		"name": String(leaf.name),
 		"leaf_id": leaf.get_instance_id(),
@@ -1520,6 +1529,8 @@ func _fd_start_record(leaf) -> Dictionary:
 		"startup_tres": int(md.startup_frames) if md else int(leaf.get("startup_frames")),
 		"active_tres": active_tres,
 		"recovery_tres": recovery_tres,
+		"whiff_multiplier": whiff_mult,
+		"whiff_recovery_tres": whiff_recovery,
 		"hitstun_sec": float(md.hitstun) if md else float(leaf.get("hitstun")),
 		"phase": "startup",
 		"elapsed": 0,
@@ -1676,6 +1687,7 @@ func frame_data_snapshot() -> Dictionary:
 		"running": false,
 		"startup": 0, "active": 0, "recovery": 0, "total": 0,
 		"startup_tres": 0, "active_tres": 0, "recovery_tres": 0,
+		"whiff_multiplier": 1.0, "whiff_recovery": 0,
 		"hitstun_frames": 0,
 		"contact_frame": 0,
 		"variant": "",
@@ -1703,6 +1715,8 @@ func frame_data_snapshot() -> Dictionary:
 		"startup_tres": int(rec["startup_tres"]),
 		"active_tres": int(rec["active_tres"]),
 		"recovery_tres": int(rec["recovery_tres"]),
+		"whiff_multiplier": float(rec.get("whiff_multiplier", 1.0)),
+		"whiff_recovery": int(rec.get("whiff_recovery_tres", recovery)),
 		"hitstun_frames": FrameDataScript.stun_frames(float(rec["hitstun_sec"])),
 		"contact_frame": int(rec["contact_frame"]),
 		"variant": String(rec.get("variant", "")),
@@ -1722,6 +1736,9 @@ func frame_data_text() -> String:
 		if int(s["spawn_tick"]) > 0 else ""
 	lines.append("startup %d | active %d | recovery %d | total %d%s" % [
 		s["startup"], s["active"], s["recovery"], s["total"], spawn_txt])
+	lines.append("recovery no whiff %d (x%.2f)" % [
+		int(s.get("whiff_recovery", s["recovery"])),
+		float(s.get("whiff_multiplier", 1.0))])
 	lines.append("hitstun/blockstun: %df" % s["hitstun_frames"])
 	var adv_line := "vantagem hit %s | block %s" % [
 		FrameDataScript.format_advantage(s["advantage_hit"]),
