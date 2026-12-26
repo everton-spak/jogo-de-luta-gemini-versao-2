@@ -44,6 +44,13 @@ extends Resource
 # frames inteiros. Startup/active nao mudam; cancel segue as
 # regras atuais. Faixa valida 1.0..2.0 (tools/validate_whiff_lag.gd).
 @export var whiff_recovery_multiplier: float = 1.0
+# Orcamento de combo no defensor (versao do autor, sem burst,
+# 2026-12-26): quanto este golpe enche o medidor do defensor
+# ao acertar em hitstun. 0 = comportamento atual; nenhum golpe
+# real usa outro valor ainda (decisao golpe a golpe). Block e
+# whiff nao acumulam. Parametros do sistema (teto, decaimento,
+# fatores) moram no CharacterData do defensor.
+@export var combo_budget_cost: int = 0
 
 @export_group("Animação")
 @export var animation_name: String = ""

@@ -60,6 +60,25 @@ extends Resource
 @export var conditions: Dictionary = {"no_chao": {"source": "on_floor"}, "em_neutro": {"source": "neutral_tag"}, "pode_trocar_stance": {"source": "stance_switch_state"}, "golpe_no_pool": {"source": "move_in_pool"}, "medidor_cheio": {"source": "meter_at_least", "amount": 100.0}, "carga_pronta": {"source": "dir_charge_ready", "dir": "B", "msec": 600.0}}
 @export var stance_condition_overrides: Dictionary = {}
 @export var condition_usage: Dictionary = {"prerequisite": ["em_neutro", "pode_trocar_stance", "golpe_no_pool", "medidor_cheio", "carga_pronta"], "advance": ["no_chao"]}
+@export_group("Orcamento de combo no defensor")
+# Versao do autor do orcamento anti-reset (inspirado no
+# Undizzy/Drama do Skullgirls, SEM botao de burst, decisao de
+# 2026-12-26): o medidor do defensor enche com o
+# combo_budget_cost de cada golpe que acerta em hitstun e so
+# comeca a esvaziar apos combo_budget_neutral_frames frames
+# livre em neutro, decaindo combo_budget_decay_per_frame por
+# frame. Se um hit chegar com o medidor no teto ou acima
+# (reset antes de esvaziar), o dano e multiplicado por
+# combo_budget_damage_factor e o pushback por
+# combo_budget_pushback_factor; no canto, o afastamento extra
+# que nao cabe transfere pro atacante recuar. Fatores 1.0 =
+# comportamento atual; valores reais sao decisao do autor.
+@export var combo_budget_cap: int = 100
+@export var combo_budget_neutral_frames: int = 30
+@export var combo_budget_decay_per_frame: int = 2
+@export var combo_budget_damage_factor: float = 1.0
+@export var combo_budget_pushback_factor: float = 1.0
+
 @export_group("Hurtbox por postura")
 # Geometria da hurtbox do personagem (fase 5 das caixas do Ryu,
 # 2026-12-23): Balanced acompanha o SHINRYU 2.0, Zoner mantem a

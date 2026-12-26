@@ -401,3 +401,24 @@ whiff e multiplicador, e snapshot no meio da recovery
 alongada restaurando golpe/whiff/recovery efetiva com
 re-simulacao convergente. Rode com
 `godot --headless --fixed-fps 60 --path . --script res://tests/test_whiff_lag.gd`.
+
+## Orcamento de combo no defensor
+
+`test_orcamento_combo.gd` (31 checagens): o orcamento
+anti-reset na versao do autor, sem botao de burst (ideia do
+Skullgirls 2nd Encore, aprovada em 2026-12-26) —
+`combo_budget_cost` no .tres com padrao 0 nos 64 golpes
+reais e fatores 1.0 nos personagens reais, sintetico
+acumulando so em hit (block e whiff nao), hit que cruza o
+teto rendendo normal e o seguinte (reset) com dano metade e
+pushback x1.5, decaimento so apos os frames declarados
+livre em neutro e retorno ao normal apos esvaziar, canto
+transferindo o afastamento extra pro atacante recuar sem o
+defensor atravessar a parede, projétil acumulando o custo,
+validador `tools/validate_combo_budget.gd` sem erros no
+projeto e pegando custo negativo/ausente, teto 0, fatores
+fora da faixa e decaimento 0 (aviso), painel F11 mostrando
+medidor/teto/custo/fatores, e snapshot restaurando
+medidor/contador de neutro/recuo com re-simulacao
+convergente. Rode com
+`godot --headless --fixed-fps 60 --path . --script res://tests/test_orcamento_combo.gd`.

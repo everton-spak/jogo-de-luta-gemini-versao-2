@@ -38,6 +38,7 @@ func enqueue_contact(hit_node: HitboxComponent) -> void:
 		"attacker": hit_node.fighter,
 		"defender": fighter,
 		"damage": hit_node.damage,
+		"combo_budget_cost": int(hit_node.combo_budget_cost),
 		"hitstop_duration": hit_node.hitstop_duration,
 		"tech": _detect_throw_tech(),
 	})
@@ -72,10 +73,23 @@ func resolve_queued_throw(entry: Dictionary) -> void:
 		}
 	}
 	# Fase E: grab que não foi techado aplica o dano do golpe (antes o
-	# ThrownState rodava sem tirar vida).
-	if target_type == "grabbed" and health and health.has_method("take_damage") \
-			and int(entry.get("damage", 0)) > 0:
-		health.take_damage(int(entry["damage"]))
+	# ThrownState rodava sem tirar vida). Orcamento de combo:
+	# grab que conecta acumula o custo e, com o medidor no
+	# teto, o dano cai pelo fator declarado (tech nao acumula;
+	# a coreografia do arremesso nao ganha pushback extra).
+	if target_type == "grabbed":
+		var throw_damage := int(entry.get("damage", 0))
+		if fighter.has_method("register_combo_budget_hit"):
+			var budget: Dictionary = \
+				fighter.register_combo_budget_hit(
+					int(entry.get("combo_budget_cost", 0)))
+			var factor := float(budget["damage_factor"])
+			if factor != 1.0 and throw_damage > 0:
+				throw_damage = maxi(1, int(round(
+					throw_damage * factor)))
+		if health and health.has_method("take_damage") \
+				and throw_damage > 0:
+			health.take_damage(throw_damage)
 	main_fsm.enter(payload)
 
 	# Hit-confirm/hitstop do arremessador so quando o throw resolve

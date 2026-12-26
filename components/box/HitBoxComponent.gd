@@ -11,6 +11,10 @@ signal attack_connected(target_box: Component, contact_point: Vector2)
 @export var is_throw: bool = false
 ## "high" (defende em pé), "low" (defende agachado), "mid" (qualquer defesa)
 @export var attack_level: String = "mid"
+## Orcamento de combo: quanto este golpe enche o medidor do
+## defensor ao acertar em hitstun (0 = neutro). Vem do .tres
+## via AttackComponent (corpo-a-corpo) ou do launch (projetil).
+@export var combo_budget_cost: int = 0
 
 var _hit_targets: Array = []
 

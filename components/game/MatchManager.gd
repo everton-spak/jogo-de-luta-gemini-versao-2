@@ -960,6 +960,8 @@ func _reset_single_fighter(f: Fighter, spawn_pos: Vector2, initial_dir: float) -
 	f.set_sim_position(spawn_pos)
 	if f.has_method("reset_stance"):
 		f.reset_stance()
+	if f.has_method("reset_combo_budget"):
+		f.reset_combo_budget()
 	f.velocity = Vector2.ZERO
 	if "pre_slide_velocity" in f:
 		f.pre_slide_velocity = Vector2.ZERO
@@ -1531,6 +1533,7 @@ func _fd_start_record(leaf) -> Dictionary:
 		"recovery_tres": recovery_tres,
 		"whiff_multiplier": whiff_mult,
 		"whiff_recovery_tres": whiff_recovery,
+		"combo_budget_cost": int(leaf.get("combo_budget_cost")),
 		"hitstun_sec": float(md.hitstun) if md else float(leaf.get("hitstun")),
 		"phase": "startup",
 		"elapsed": 0,
@@ -1688,6 +1691,11 @@ func frame_data_snapshot() -> Dictionary:
 		"startup": 0, "active": 0, "recovery": 0, "total": 0,
 		"startup_tres": 0, "active_tres": 0, "recovery_tres": 0,
 		"whiff_multiplier": 1.0, "whiff_recovery": 0,
+		"combo_budget_cost": 0,
+		"combo_budget_meter": 0, "combo_budget_cap": 0,
+		"combo_budget_above_cap": false,
+		"combo_budget_damage_factor": 1.0,
+		"combo_budget_pushback_factor": 1.0,
 		"hitstun_frames": 0,
 		"contact_frame": 0,
 		"variant": "",
@@ -1698,6 +1706,19 @@ func frame_data_snapshot() -> Dictionary:
 		"measuring": not _fd_pending.is_empty(),
 		"note": _fd_note,
 	}
+	# Orcamento de combo do defensor (P2), ao vivo: medidor,
+	# teto e fatores efetivos se estiver no teto.
+	if fighter_p2:
+		snap["combo_budget_meter"] = int(
+			fighter_p2.combo_budget_meter)
+		snap["combo_budget_cap"] = int(
+			fighter_p2.combo_budget_cap())
+		snap["combo_budget_above_cap"] = bool(
+			fighter_p2.combo_budget_above_cap())
+		snap["combo_budget_damage_factor"] = float(
+			fighter_p2.combo_budget_damage_factor())
+		snap["combo_budget_pushback_factor"] = float(
+			fighter_p2.combo_budget_pushback_factor())
 	if rec.is_empty():
 		return snap
 	# Segmentos do meter: frame data real do .tres (etapa 2), ja com a
@@ -1717,6 +1738,7 @@ func frame_data_snapshot() -> Dictionary:
 		"recovery_tres": int(rec["recovery_tres"]),
 		"whiff_multiplier": float(rec.get("whiff_multiplier", 1.0)),
 		"whiff_recovery": int(rec.get("whiff_recovery_tres", recovery)),
+		"combo_budget_cost": int(rec.get("combo_budget_cost", 0)),
 		"hitstun_frames": FrameDataScript.stun_frames(float(rec["hitstun_sec"])),
 		"contact_frame": int(rec["contact_frame"]),
 		"variant": String(rec.get("variant", "")),
@@ -1739,6 +1761,12 @@ func frame_data_text() -> String:
 	lines.append("recovery no whiff %d (x%.2f)" % [
 		int(s.get("whiff_recovery", s["recovery"])),
 		float(s.get("whiff_multiplier", 1.0))])
+	lines.append("orcamento combo defensor %d/%d custo %d dano x%.2f pushback x%.2f" % [
+		int(s.get("combo_budget_meter", 0)),
+		int(s.get("combo_budget_cap", 0)),
+		int(s.get("combo_budget_cost", 0)),
+		float(s.get("combo_budget_damage_factor", 1.0)),
+		float(s.get("combo_budget_pushback_factor", 1.0))])
 	lines.append("hitstun/blockstun: %df" % s["hitstun_frames"])
 	var adv_line := "vantagem hit %s | block %s" % [
 		FrameDataScript.format_advantage(s["advantage_hit"]),

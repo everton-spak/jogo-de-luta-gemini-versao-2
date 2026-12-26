@@ -11,7 +11,9 @@ extends RefCounted
 # posicao, velocidade, HP, barras (meter/guard/stun), facing,
 # estado ativo da FSM + frames nele, stance de combate, tags,
 # flags de air dash/wall
-# cling e projeteis vivos (dono, posicao, velocidade, golpe).
+# cling, orcamento de combo do defensor (medidor, contador
+# de neutro, recuo do canto) e projeteis vivos (dono,
+# posicao, velocidade, golpe).
 # Fora: cosmetico (camera, VFX, HUD, sprite) e relogio absoluto.
 # Floats quantizados em centesimos de pixel. Desde a etapa 4 a
 # posicao/velocidade sao ponto fixo exato (espelho fecha frame a
@@ -72,6 +74,9 @@ static func _fighter_part(fighter: Fighter, mirror: bool) -> String:
 		"1" if fighter.is_on_floor() else "0",
 		contato,
 		recovery_efetiva,
+		str(int(fighter.combo_budget_meter)),
+		str(int(fighter.combo_budget_neutral_count)),
+		str(int(fighter.combo_budget_recoil_frames_left)),
 	])
 
 static func _projectiles_part(mm: MatchManager, mirror: bool) -> String:

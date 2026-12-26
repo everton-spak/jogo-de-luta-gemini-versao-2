@@ -17,6 +17,12 @@ signal strike_received(attacker: Node, is_blocking: bool, hitstun_sec: float, ta
 # o ultimo hit foi counter — lidos por teste/debug.
 var last_damage_multiplier: float = 1.0
 var last_counter_hit: bool = false
+# Orcamento de combo no defensor (sem burst): ultimo
+# resultado aplicado, lido por teste/debug/F11.
+var last_combo_budget_above_cap: bool = false
+var last_combo_budget_damage_factor: float = 1.0
+var last_combo_budget_pushback_factor: float = 1.0
+var last_combo_budget_corner_transfer: float = 0.0
 
 # Contato detectado pelo SimPhysics (entered hitbox x hurtbox, ou
 # projetil x hurtbox): enfileira no StrikeResolver com snapshot do
@@ -83,6 +89,10 @@ func _make_snapshot(hit_node: HitboxComponent, contact_point: Vector2,
 		"hitstop_duration": hit_node.hitstop_duration,
 		"knockback_force": hit_node.knockback_force,
 		"attack_level": hit_node.attack_level,
+		"combo_budget_cost": int(hit_node.combo_budget_cost),
+		# Corpo-a-corpo: hitbox filha de componente do lutador.
+		# Projétil: filha do no do projetil (sem recuo no canto).
+		"melee": hit_node.get_parent() is Component,
 		"src_x": src_x,
 		"contact_point": contact_point,
 	}
@@ -171,6 +181,35 @@ func _process_strike(hit_node: HitboxComponent,
 	if last_damage_multiplier != 1.0 and final_damage > 0:
 		final_damage = maxi(1, int(round(final_damage * last_damage_multiplier)))
 
+	# PASSO 3.6: orcamento de combo no defensor (versao do
+	# autor, sem burst). Block nao acumula nem sofre fator.
+	# Hit registra o custo no medidor do defensor; se o
+	# medidor ja estava no teto (reset antes de esvaziar), o
+	# dano cai pelo fator declarado e o pushback cresce pelo
+	# fator declarado. Custo 0/fatores 1.0 = numeros atuais.
+	last_combo_budget_above_cap = false
+	last_combo_budget_damage_factor = 1.0
+	last_combo_budget_pushback_factor = 1.0
+	last_combo_budget_corner_transfer = 0.0
+	var budget_pushback_factor := 1.0
+	if not is_blocking and fighter.has_method(
+			"register_combo_budget_hit"):
+		var budget: Dictionary = fighter.register_combo_budget_hit(
+			int(snap.get("combo_budget_cost", 0)))
+		last_combo_budget_above_cap = bool(budget["above_cap"])
+		last_combo_budget_damage_factor = float(
+			budget["damage_factor"])
+		budget_pushback_factor = float(budget["pushback_factor"])
+		last_combo_budget_pushback_factor = budget_pushback_factor
+		if last_combo_budget_damage_factor != 1.0 \
+				and final_damage > 0:
+			final_damage = maxi(1, int(round(
+				final_damage * last_combo_budget_damage_factor)))
+		if budget_pushback_factor != 1.0:
+			knockback = Vector2(
+				knockback.x * budget_pushback_factor,
+				knockback.y)
+
 	# PASSO 4: Direção do hit (pra espelhar knockback corretamente).
 	var src_x: float = snap["src_x"]
 	var hit_dir: float = sign(fighter.global_position.x - src_x)
@@ -178,6 +217,37 @@ func _process_strike(hit_node: HitboxComponent,
 		hit_dir = 1.0
 
 	var contact_point: Vector2 = snap["contact_point"]
+
+	# Canto: o afastamento EXTRA do orcamento que nao cabe
+	# antes da parede transfere pro atacante recuar durante o
+	# hitstun (so corpo-a-corpo; projétil de longe nao empurra
+	# o dono). No meio da tela o defensor afasta mais e nada
+	# transfere.
+	if not is_blocking and budget_pushback_factor > 1.0 \
+			and bool(snap.get("melee", false)) \
+			and atk_fighter and is_instance_valid(atk_fighter) \
+			and atk_fighter.has_method(
+				"start_combo_budget_recoil"):
+		var extra_vel := absf(float(snap["knockback_force"].x)) \
+			* (budget_pushback_factor - 1.0)
+		if extra_vel > 0.0:
+			var room := Fighter.ARENA_MAX_X \
+				- fighter.global_position.x if hit_dir > 0.0 \
+				else fighter.global_position.x \
+				- Fighter.ARENA_MIN_X
+			room = maxf(room, 0.0)
+			var extra_travel := \
+				Fighter.combo_budget_pushback_travel(
+					extra_vel, hitstun_dur)
+			var transfer := 0.0
+			if extra_travel > 0.0 and room < extra_travel:
+				transfer = clampf(
+					1.0 - room / extra_travel, 0.0, 1.0)
+			last_combo_budget_corner_transfer = transfer
+			if transfer > 0.0:
+				atk_fighter.start_combo_budget_recoil(
+					-hit_dir * extra_vel * transfer,
+					maxi(1, int(round(hitstun_dur * 60.0))))
 
 	# Hitstop pra dar peso ao impacto.
 	var my_hitstop = fighter.get_component("HitstopComponent")

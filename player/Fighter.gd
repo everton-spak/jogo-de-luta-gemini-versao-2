@@ -27,6 +27,22 @@ var character_id: String = "balanced"
 # Stance de combate atual (dimensao declarada no CharacterData).
 # Entra no snapshot pela reflexao de variaveis e no StateHash.
 var current_stance_id: String = "base"
+# Orcamento de combo no defensor (versao do autor, sem burst,
+# 2026-12-26): medidor que enche ao levar hit em hitstun e so
+# decai apos frames livre em neutro. Parametros no
+# CharacterData; custo por golpe no .tres (combo_budget_cost,
+# padrao 0 = comportamento atual). Entra no snapshot pela
+# reflexao de variaveis e no StateHash.
+var combo_budget_meter: int = 0
+var combo_budget_neutral_count: int = 0
+# Recuo transferido do canto: quando o defensor esta encostado
+# na parede e o afastamento extra do orcamento nao cabe, quem
+# recua e o atacante, com a mesma curva de decay do knockback
+# durante o hitstun do golpe.
+var combo_budget_recoil_velocity_x: float = 0.0
+var combo_budget_recoil_frames_left: int = 0
+var combo_budget_recoil_total_frames: int = 0
+static var _combo_budget_recoil_curve: Curve = null
 var _original_move_data: Dictionary = {}
 var _base_sprite_modulate: Color = Color.WHITE
 var _base_sprite_captured: bool = false
@@ -197,8 +213,10 @@ func _physics_process(delta: float) -> void:
 			# Os MoveComponents (NormalMoves/DashMove/etc) consomem o input que usam —
 			# não dá pra limpar o buffer global aqui senão destrói inputs simultâneos (Pulo+Soco).
 
+	_tick_combo_budget_decay()
 	if root_fsm:
 		root_fsm.physics_update(delta)
+	_tick_combo_budget_recoil()
 	# Sem integrar aqui: o SimPhysics integra os dois lutadores
 	# juntos no fim do tick (etapa 4).
 
@@ -294,6 +312,7 @@ func apply_character(data: CharacterData) -> void:
 	character_data = data
 	character_id = data.character_id
 	reset_stance()
+	reset_combo_budget()
 	var health := get_component("HealthComponent") as HealthComponent
 	if health:
 		health.set_max_health(data.max_health)
@@ -385,6 +404,140 @@ func switch_stance(stance_id: String) -> bool:
 		return false
 	current_stance_id = stance_id
 	return true
+
+# ==========================================
+# Orcamento de combo no defensor (sem burst)
+# ==========================================
+# O medidor enche com o combo_budget_cost do golpe que acerta
+# em hitstun (block/whiff nao enchem) e so comeca a esvaziar
+# apos combo_budget_neutral_frames frames livre em neutro
+# (sem tag de reacao e sem atacar), decaindo
+# combo_budget_decay_per_frame por frame. Voltar a levar hit
+# zera o contador de neutro. Se um hit chegar com o medidor
+# no teto ou acima (reset antes de esvaziar), quem resolve o
+# golpe aplica combo_budget_damage_factor no dano e
+# combo_budget_pushback_factor no afastamento; no canto, o
+# extra que nao cabe vira recuo do atacante
+# (start_combo_budget_recoil). Fatores 1.0 e custo 0 nos
+# dados reais: comportamento atual identico.
+
+func combo_budget_cap() -> int:
+	return int(character_data.combo_budget_cap) \
+		if character_data else 100
+
+func combo_budget_above_cap() -> bool:
+	var cap := combo_budget_cap()
+	return cap > 0 and combo_budget_meter >= cap
+
+func combo_budget_damage_factor() -> float:
+	if not combo_budget_above_cap():
+		return 1.0
+	return float(character_data.combo_budget_damage_factor) \
+		if character_data else 1.0
+
+func combo_budget_pushback_factor() -> float:
+	if not combo_budget_above_cap():
+		return 1.0
+	return float(character_data.combo_budget_pushback_factor) \
+		if character_data else 1.0
+
+func reset_combo_budget() -> void:
+	combo_budget_meter = 0
+	combo_budget_neutral_count = 0
+	combo_budget_recoil_velocity_x = 0.0
+	combo_budget_recoil_frames_left = 0
+	combo_budget_recoil_total_frames = 0
+
+# Registra um hit que colocou/manteve este lutador em hitstun.
+# Os fatores valem pelo medidor ANTES deste hit encher: o hit
+# que cruza o teto ainda rende normal, o seguinte (inclusive
+# reset) ja rende reduzido/afastado. Devolve o que quem
+# resolve o golpe deve aplicar.
+func register_combo_budget_hit(cost: int) -> Dictionary:
+	var result := {
+		"above_cap": combo_budget_above_cap(),
+		"damage_factor": combo_budget_damage_factor(),
+		"pushback_factor": combo_budget_pushback_factor(),
+		"cap": combo_budget_cap(),
+	}
+	combo_budget_meter += maxi(cost, 0)
+	combo_budget_neutral_count = 0
+	# Levar hit interrompe o proprio recuo transferido (trade):
+	# o knockback do estado de hurt manda na velocidade.
+	combo_budget_recoil_velocity_x = 0.0
+	combo_budget_recoil_frames_left = 0
+	combo_budget_recoil_total_frames = 0
+	result["meter"] = combo_budget_meter
+	return result
+
+func _tick_combo_budget_decay() -> void:
+	if combo_budget_meter <= 0:
+		combo_budget_neutral_count = 0
+		return
+	var tags: Array = root_fsm.get_tags() if root_fsm else []
+	for reaction in ["Hurt", "Juggling", "Blocking", "Knockdown",
+			"Thrown", "KO", "Dizzy", "GuardBroken", "WallSplat",
+			"TechRecovery"]:
+		if reaction in tags:
+			combo_budget_neutral_count = 0
+			return
+	if "Attacking" in tags:
+		return # atacando: pausa a contagem, nao zera
+	combo_budget_neutral_count += 1
+	var neutral_frames := int(
+		character_data.combo_budget_neutral_frames) \
+		if character_data else 30
+	if combo_budget_neutral_count > neutral_frames:
+		var decay := int(
+			character_data.combo_budget_decay_per_frame) \
+			if character_data else 2
+		combo_budget_meter = maxi(0,
+			combo_budget_meter - maxi(decay, 0))
+		if combo_budget_meter <= 0:
+			combo_budget_neutral_count = 0
+
+# Distancia que um pushback de velocidade inicial `vel`
+# percorre durante o hitstun com a curva de decay do
+# knockback (amostrada por frame). Serve pra saber quanto do
+# afastamento extra cabe antes da parede.
+static func combo_budget_pushback_travel(vel: float,
+		hitstun_sec: float) -> float:
+	var frames := maxi(1, int(round(hitstun_sec * 60.0)))
+	var curve := _recoil_curve()
+	var travel := 0.0
+	for i in frames:
+		var progress := float(i) / float(frames)
+		travel += absf(vel) * curve.sample_baked(progress) / 60.0
+	return travel
+
+static func _recoil_curve() -> Curve:
+	if _combo_budget_recoil_curve == null:
+		_combo_budget_recoil_curve = \
+			PhysicsCurves.create_knockback_decay_curve()
+	return _combo_budget_recoil_curve
+
+func start_combo_budget_recoil(velocity_x: float,
+		frames: int) -> void:
+	if velocity_x == 0.0 or frames <= 0:
+		return
+	combo_budget_recoil_velocity_x = velocity_x
+	combo_budget_recoil_frames_left = frames
+	combo_budget_recoil_total_frames = frames
+
+func _tick_combo_budget_recoil() -> void:
+	if combo_budget_recoil_frames_left <= 0:
+		return
+	var total := maxi(combo_budget_recoil_total_frames, 1)
+	var progress := 1.0 - float(combo_budget_recoil_frames_left) \
+		/ float(total)
+	var decay := _recoil_curve().sample_baked(
+		clampf(progress, 0.0, 1.0))
+	velocity = Vector2(
+		combo_budget_recoil_velocity_x * decay, velocity.y)
+	combo_budget_recoil_frames_left -= 1
+	if combo_budget_recoil_frames_left <= 0:
+		combo_budget_recoil_velocity_x = 0.0
+		combo_budget_recoil_total_frames = 0
 
 # ==========================================
 # 🌉 A PONTE PARA OS COMPONENTES

@@ -59,7 +59,8 @@ func spawn_and_launch(
 	hitstun: float,
 	knockback: Vector2,
 	scale_mult: float = 1.0,
-	source_move_name: String = ""
+	source_move_name: String = "",
+	combo_budget_cost: int = 0
 ) -> Node:
 	var proj = spawn(scene, marker_main, marker_alt, fallback_offset, scale_mult)
 	if proj == null:
@@ -71,5 +72,5 @@ func spawn_and_launch(
 		return proj
 	var f_dir: float = facing.current_facing if facing else 1.0
 	# call() é duck-typed via Object — evita problema de Node estaticamente não ter "launch".
-	proj.call("launch", f_dir, speed_x, fighter, damage, hitstun, knockback, speed_y)
+	proj.call("launch", f_dir, speed_x, fighter, damage, hitstun, knockback, speed_y, combo_budget_cost)
 	return proj
