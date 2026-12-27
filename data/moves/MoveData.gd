@@ -51,6 +51,25 @@ extends Resource
 # whiff nao acumulam. Parametros do sistema (teto, decaimento,
 # fatores) moram no CharacterData do defensor.
 @export var combo_budget_cost: int = 0
+# Cooldown declarativo por golpe e grupo (ideia do Granblue
+# Fantasy Versus: Rising, aprovada em 2026-12-27): frames de
+# espera apos o gatilho declarado, durante os quais o golpe
+# (e as versoes do mesmo cooldown_group) e recusado no gate,
+# sem gastar medidor nem carga. 0 = comportamento atual;
+# nenhum golpe real usa outro valor ainda (decisao golpe a
+# golpe). cooldown_group vazio = so o proprio golpe bloqueia;
+# grupo nomeado = versoes compartilham o bloqueio, com o
+# cooldown do golpe usado. cooldown_start: "uso" (ao entrar
+# no golpe), "contato" (hit/block/trade; whiff nao dispara)
+# ou "fim_projetil" (quando o projetil some: contato, clash,
+# chao ou fora da arena; so golpe com projetil). Enquanto o
+# gatilho nao chega, o golpe/grupo fica pendente e tambem
+# recusado; se o gatilho nunca vem (whiff, interrupcao antes
+# do spawn), a pendencia limpa sem cooldown. Faixa valida
+# 0..3600 (tools/validate_cooldown.gd).
+@export var cooldown_frames: int = 0
+@export var cooldown_group: String = ""
+@export_enum("uso", "contato", "fim_projetil") var cooldown_start: String = "uso"
 
 @export_group("Animação")
 @export var animation_name: String = ""

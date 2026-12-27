@@ -174,6 +174,12 @@ func passes_cancel_gate(query: Dictionary) -> bool:
 			and not fighter.stance_allows_move(String(to_leaf.name)):
 		return false
 
+	# Gate de cooldown: golpe/grupo recarregando ou pendente
+	# e recusado antes do cancel, sem gastar medidor/carga.
+	if fighter and fighter.has_method("cooldown_allows_state") \
+			and not fighter.cooldown_allows_state(to_leaf):
+		return false
+
 	if _cancel == null:
 		_cancel = get_component("CancelComponent") as CancelComponent
 
@@ -246,6 +252,11 @@ func change_state(new_state_name: String, payload: Dictionary = {}) -> void:
 			and fighter.has_method("stance_allows_move") \
 			and not fighter.stance_allows_move(new_state_name):
 		return
+	# Mesma trava pro cooldown em transicao direta.
+	if alvo_folha and fighter \
+			and fighter.has_method("cooldown_allows_state") \
+			and not fighter.cooldown_allows_state(alvo):
+		return
 	# 👇 ADICIONE ESTA LINHA PARA DEBUG
 	#print("Trying to enter state: ", new_state_name)
 	if sub_components.has(new_state_name):
@@ -254,6 +265,11 @@ func change_state(new_state_name: String, payload: Dictionary = {}) -> void:
 		current_state_name = new_state_name 
 		#print("➡️ [", self.name, "] Entrou no estado/pasta: ", current_state_name)
 		current_state.enter(payload)
+		# Golpe folha entrou de fato: arma timer/pendencia
+		# do cooldown declarado (0 = nada acontece).
+		if alvo_folha and fighter \
+				and fighter.has_method("note_cooldown_move_used"):
+			fighter.note_cooldown_move_used(current_state)
 	else:
 		var target_node = find_state_recursive(new_state_name)
 		if target_node: 

@@ -119,6 +119,20 @@ func _on_initialized() -> void:
 
 # move_name: projéteis passam o estado que os disparou (o lutador pode já
 # ter voltado ao neutro quando o projétil conecta); melee usa o atual.
+# Nome do golpe que conectou: explicito (projetil), o da
+# sequencia (register_cancel) ou a folha ativa (transicao
+# direta nao passa pelo register_cancel).
+func _effective_attack_name(move_name: String) -> String:
+	if move_name != "":
+		return move_name
+	if _current_attack_name != "":
+		return _current_attack_name
+	if fighter and fighter.root_fsm:
+		var leaf = fighter.root_fsm.get_active_leaf()
+		if leaf:
+			return String(leaf.name)
+	return ""
+
 func confirm_hit(move_name: String = "") -> void:
 	_hit_confirmed = true
 	# Contato confirmado; se a resolucao disser que foi defesa,
@@ -126,13 +140,18 @@ func confirm_hit(move_name: String = "") -> void:
 	# hit-confirm (comportamento historico: contato confirma).
 	if _contact_result == "whiff" or _contact_result == "neutral":
 		_contact_result = "hit"
-	hit_confirmed.emit(move_name if move_name != "" else _current_attack_name)
+	var efetivo := _effective_attack_name(move_name)
+	if fighter and fighter.has_method("notify_cooldown_contact"):
+		fighter.notify_cooldown_contact(efetivo)
+	hit_confirmed.emit(efetivo)
 
 # Chamado pela resolucao do strike (HurtboxComponent) no atacante quando o
 # contato foi defendido. So refina o resultado; nao mexe no hit-confirm.
 func confirm_block() -> void:
 	if _contact_result == "hit" or _contact_result == "whiff":
 		_contact_result = "block"
+	if fighter and fighter.has_method("notify_cooldown_contact"):
+		fighter.notify_cooldown_contact(_effective_attack_name(""))
 
 func _on_attack_connected(_target_box, _contact_point) -> void:
 	confirm_hit()

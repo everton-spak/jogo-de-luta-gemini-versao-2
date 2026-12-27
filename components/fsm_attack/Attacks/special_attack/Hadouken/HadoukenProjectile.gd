@@ -126,6 +126,7 @@ func _physics_process(delta: float) -> void:
 	if sim_pos.x < SimPhysicsScript.to_fixed(-300.0) \
 			or sim_pos.x > SimPhysicsScript.to_fixed(2220.0) \
 			or sim_pos.y >= SimPhysicsScript.to_fixed(1045.0):
+		_notify_cooldown_end()
 		queue_free()
 
 # Contato com a hurtbox de um lutador, detectado pelo SimPhysics
@@ -149,9 +150,19 @@ func _target_is_hittable(target: Node) -> bool:
 			return false
 	return true
 
+# Projetil sumiu: avisa o dono pro cooldown fim_projetil
+# armar (e contato pendente limpar se saiu sem conectar).
+func _notify_cooldown_end() -> void:
+	if _hitbox and _hitbox.fighter \
+			and _hitbox.fighter.has_method(
+				"notify_cooldown_projectile_end"):
+		_hitbox.fighter.notify_cooldown_projectile_end(
+			source_move_name)
+
 func _on_hit(confirm_attacker_hit: bool = false) -> void:
 	if _dead: return
 	_dead = true
+	_notify_cooldown_end()
 	# Hit confirm de projetil: avisa o CancelComponent do dono quando o
 	# projetil conecta num lutador (clash entre projeteis nao confirma).
 	if confirm_attacker_hit and _hitbox and _hitbox.fighter and _hitbox.fighter.has_method("get_component"):

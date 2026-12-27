@@ -33,6 +33,10 @@ var input_buffer: Component
 # Orcamento de combo no defensor: vem do .tres (MoveData).
 # 0 = neutro (golpe nao enche o medidor do defensor).
 @export var combo_budget_cost: int = 0
+# Cooldown declarativo: vem do .tres (MoveData). 0 = neutro.
+@export var cooldown_frames: int = 0
+@export var cooldown_group: String = ""
+@export_enum("uso", "contato", "fim_projetil") var cooldown_start: String = "uso"
 
 @export_group("Animação")
 @export var animation_name: String = ""
@@ -93,7 +97,8 @@ func _apply_move_data() -> void:
 	if not move_data: return
 	for field in ["startup_frames","active_frames","recovery_frames",
 		"active_frames_close","recovery_frames_close",
-		"whiff_recovery_multiplier","combo_budget_cost","animation_name",
+		"whiff_recovery_multiplier","combo_budget_cost","cooldown_frames",
+		"cooldown_group","cooldown_start","animation_name",
 		"recovery_state","charge_pause_frame","charge_pause_tick","anim_close","offset_close","size_close",
 		"anim_far","offset_far","size_far","hitbox_offset","hitbox_size","damage",
 		"hitstun","knockback","attack_level","can_cancel_self","spawn_marker_name",

@@ -422,3 +422,24 @@ medidor/teto/custo/fatores, e snapshot restaurando
 medidor/contador de neutro/recuo com re-simulacao
 convergente. Rode com
 `godot --headless --fixed-fps 60 --path . --script res://tests/test_orcamento_combo.gd`.
+
+## Cooldown declarativo por golpe e grupo
+
+`test_cooldown.gd` (37 checagens): o cooldown de skill do
+Granblue Fantasy Versus: Rising (aprovado em 2026-12-27) —
+`cooldown_frames`/`cooldown_group`/`cooldown_start` no .tres
+com padrao neutro 0/grupo vazio/uso nos 64 golpes reais,
+sintetico armando no uso e recusando no gate e em transicao
+direta ate expirar, grupo compartilhando o bloqueio
+(inclusive membro frames 0), contato armando em hit e block
+e limpando sem cooldown no whiff, fim_projetil pendente
+enquanto o projetil voa e armando quando ele some, recusa
+sem gastar medidor nem carga direcional, reset de round
+zerando, validador `tools/validate_cooldown.gd` sem erros no
+projeto e pegando frames fora da faixa/ausente, gatilho e
+grupo invalidos e avisos de fim_projetil sem projetil e
+grupo de um membro, painel F11 mostrando
+frames/grupo/gatilho/restante/pendente, e snapshot
+restaurando timer/pendencia com re-simulacao convergente.
+Rode com
+`godot --headless --fixed-fps 60 --path . --script res://tests/test_cooldown.gd`.

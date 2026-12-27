@@ -42,6 +42,14 @@ var combo_budget_neutral_count: int = 0
 var combo_budget_recoil_velocity_x: float = 0.0
 var combo_budget_recoil_frames_left: int = 0
 var combo_budget_recoil_total_frames: int = 0
+# Cooldown declarativo por golpe e grupo (Granblue Fantasy
+# Versus: Rising, 2026-12-27): timers inteiros por chave
+# ("move:<nome>" sem grupo, "group:<grupo>" com grupo) e
+# pendencias aguardando gatilho contato/fim_projetil.
+# Padrao 0 nos .tres = comportamento atual. Entram no
+# snapshot pela reflexao de variaveis e no StateHash.
+var cooldown_timers: Dictionary = {}
+var cooldown_pending: Dictionary = {}
 static var _combo_budget_recoil_curve: Curve = null
 var _original_move_data: Dictionary = {}
 var _base_sprite_modulate: Color = Color.WHITE
@@ -198,6 +206,8 @@ func _physics_process(delta: float) -> void:
 		_frozen_this_tick = true
 		return
 
+	_tick_cooldowns()
+
 	# 🥊 A PONTE DE COMANDO:
 	# Antes de rodar a física, perguntamos ao Buffer se há um soco/chute
 	if buffer and root_fsm:
@@ -313,6 +323,7 @@ func apply_character(data: CharacterData) -> void:
 	character_id = data.character_id
 	reset_stance()
 	reset_combo_budget()
+	reset_cooldowns()
 	var health := get_component("HealthComponent") as HealthComponent
 	if health:
 		health.set_max_health(data.max_health)
@@ -538,6 +549,170 @@ func _tick_combo_budget_recoil() -> void:
 	if combo_budget_recoil_frames_left <= 0:
 		combo_budget_recoil_velocity_x = 0.0
 		combo_budget_recoil_total_frames = 0
+
+
+# ==========================================
+# Cooldown declarativo por golpe e grupo
+# ==========================================
+# Disponibilidade temporal declarada no .tres do golpe
+# (cooldown_frames/cooldown_group/cooldown_start, padrao
+# neutro 0). Golpe ou grupo em cooldown (timer rodando ou
+# pendencia aguardando gatilho) e recusado no gate de cancel
+# e em transicao direta, sem gastar medidor nem carga e sem
+# entrar em estado de ataque. Timer em frames inteiros,
+# decrementado no inicio do tick (hitstop pausa, igual ao
+# decaimento do orcamento de combo): bloqueia exatamente
+# cooldown_frames ticks apos o gatilho. Reset de round zera.
+
+func reset_cooldowns() -> void:
+	cooldown_timers.clear()
+	cooldown_pending.clear()
+
+static func cooldown_key_for_state(state) -> String:
+	var group := String(state.get("cooldown_group")) \
+		if state and state.get("cooldown_group") != null else ""
+	if group != "":
+		return "group:" + group
+	return "move:" + String(state.name)
+
+func cooldown_remaining_for_state(state) -> int:
+	if state == null:
+		return 0
+	return int(cooldown_timers.get(
+		cooldown_key_for_state(state), 0))
+
+func cooldown_is_pending_for_state(state) -> bool:
+	if state == null:
+		return false
+	return cooldown_pending.has(cooldown_key_for_state(state))
+
+func cooldown_allows_state(state) -> bool:
+	if state == null:
+		return true
+	var tier := int(state.get("cancel_tier_dim")) \
+		if state.get("cancel_tier_dim") != null else 0
+	if tier < 1 or tier > 4:
+		return true
+	if int(state.get("cooldown_frames")) <= 0 \
+			and String(state.get("cooldown_group")) == "":
+		return true
+	var key := cooldown_key_for_state(state)
+	return int(cooldown_timers.get(key, 0)) <= 0 \
+		and not cooldown_pending.has(key)
+
+# Leitura por query (moves de carga conferem antes de
+# consumir a carga: recusa nao gasta carga).
+func cooldown_allows_query(query: Dictionary) -> bool:
+	if root_fsm == null:
+		return true
+	var leaf = root_fsm._simulate_leaf_routing(query)
+	return cooldown_allows_state(leaf)
+
+# Golpe entrou de fato (StateMachine.change_state na folha):
+# "uso" arma o timer ja; "contato"/"fim_projetil" registram
+# pendencia, que tambem bloqueia ate o gatilho ou a limpeza.
+func note_cooldown_move_used(state) -> void:
+	if state == null:
+		return
+	var frames := int(state.get("cooldown_frames")) \
+		if state.get("cooldown_frames") != null else 0
+	if frames <= 0:
+		return
+	var key := cooldown_key_for_state(state)
+	var start := String(state.get("cooldown_start"))
+	if start == "contato" or start == "fim_projetil":
+		cooldown_pending[key] = {
+			"frames": frames,
+			"start": start,
+			"move": String(state.name),
+			"group": String(state.get("cooldown_group")),
+			"spawn_tick": int(state.get("spawn_tick")) \
+				if state.get("spawn_tick") != null else 0,
+		}
+	else:
+		cooldown_timers[key] = frames
+
+# Contato confirmado (hit/block/trade) do golpe nomeado:
+# pendencia "contato" vira timer. Chamado pelo
+# CancelComponent (confirm_hit/confirm_block).
+func notify_cooldown_contact(move_name: String) -> void:
+	if move_name == "":
+		return
+	for key in cooldown_pending.keys():
+		var pend: Dictionary = cooldown_pending[key]
+		if String(pend.get("start", "")) == "contato" \
+				and String(pend.get("move", "")) == move_name:
+			cooldown_timers[key] = int(pend.get("frames", 0))
+			cooldown_pending.erase(key)
+
+# Projetil do golpe nomeado sumiu (contato, clash, chao ou
+# fora da arena): pendencia "fim_projetil" vira timer e
+# pendencia "contato" do mesmo golpe limpa sem cooldown
+# (saiu sem conectar = whiff). Chamado pelo projetil.
+func notify_cooldown_projectile_end(move_name: String) -> void:
+	if move_name == "":
+		return
+	for key in cooldown_pending.keys():
+		var pend: Dictionary = cooldown_pending[key]
+		if String(pend.get("move", "")) != move_name:
+			continue
+		if String(pend.get("start", "")) == "fim_projetil":
+			cooldown_timers[key] = int(pend.get("frames", 0))
+		cooldown_pending.erase(key)
+
+func _cooldown_projectile_alive(move_name: String) -> bool:
+	var pai := get_parent()
+	if pai == null:
+		return false
+	for child in pai.get_children():
+		if child is HadoukenProjectile \
+				and child.is_active() \
+				and child.owner_fighter() == self \
+				and String(child.source_move_name) == move_name:
+			return true
+	return false
+
+func _tick_cooldowns() -> void:
+	if cooldown_timers.is_empty() and cooldown_pending.is_empty():
+		return
+	for key in cooldown_timers.keys():
+		var left := int(cooldown_timers[key]) - 1
+		if left <= 0:
+			cooldown_timers.erase(key)
+		else:
+			cooldown_timers[key] = left
+	if cooldown_pending.is_empty():
+		return
+	# Pendencia cujo gatilho nunca vem limpa sem cooldown:
+	# golpe corpo-a-corpo que saiu da folha sem contato
+	# (whiff/cancel/interrupcao) e golpe de projetil que
+	# saiu sem projetil vivo (interrompido antes do spawn).
+	var leaf = root_fsm.get_active_leaf() if root_fsm else null
+	var leaf_name := String(leaf.name) if leaf else ""
+	for key in cooldown_pending.keys():
+		var pend: Dictionary = cooldown_pending[key]
+		var move_name := String(pend.get("move", ""))
+		if move_name == leaf_name:
+			continue
+		if int(pend.get("spawn_tick", 0)) > 0 \
+				and _cooldown_projectile_alive(move_name):
+			continue
+		cooldown_pending.erase(key)
+
+# Leitura ordenada pra hash/painel: "chave=restante" dos
+# timers e "chave~gatilho" das pendencias.
+func cooldown_hash_part() -> String:
+	var partes: Array[String] = []
+	var keys: Array = cooldown_timers.keys()
+	keys.sort()
+	for key in keys:
+		partes.append("%s=%d" % [key, int(cooldown_timers[key])])
+	var pkeys: Array = cooldown_pending.keys()
+	pkeys.sort()
+	for key in pkeys:
+		partes.append("%s~%s" % [key,
+			String(cooldown_pending[key].get("start", ""))])
+	return ",".join(partes) if not partes.is_empty() else "-"
 
 # ==========================================
 # 🌉 A PONTE PARA OS COMPONENTES

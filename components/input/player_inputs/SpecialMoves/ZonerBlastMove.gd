@@ -28,6 +28,11 @@ func check_execution_query(buffer: InputBuffer) -> Dictionary:
 		return {}
 	if not _button_aged(buffer, btn.button):
 		return {}
+	# Cooldown: recusa nao gasta a carga direcional.
+	if fighter and not fighter.cooldown_allows_query(
+			{"type": "hadouken", "strength": btn.strength,
+			"stance": "ground"}):
+		return {}
 	buffer.history.consume_action(btn.button)
 	buffer.charge.consume_dir_charge("B")
 	return {"type": "hadouken", "strength": btn.strength, "stance": "ground"}
