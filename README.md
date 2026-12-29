@@ -1,18 +1,240 @@
 # Jogo de Luta — versão 2
 
 Jogo de luta 2D em **Godot 4.6 / GDScript**, com arquitetura modular baseada
-em componentes e uma **FSM Dimensional** para os lutadores.
+em componentes e uma **FSM Dimensional** para os lutadores. Os números dos
+golpes e personagens moram em arquivos de dados `.tres`: balancear e ligar
+os mecanismos declarativos descritos abaixo é editar dado, sem tocar no
+código da engine do jogo.
 
 > Nota: o `project.godot` está marcado como 4.7, mas o projeto é aberto e
 > testado na Godot 4.6. Evite converter o projeto sem revisar as mudanças.
 
-## Estado atual
+## Como rodar
 
-- 118 scripts GDScript fora de `addons/`, cerca de 9 mil linhas.
-- Cena de luta com Player1, Opponent, câmera de luta, MatchManager e HUD.
-- Mapa global da FSM com 64 estados por lutador.
-- Testado em Godot 4.6 headless por 600 frames, sem erro de script.
-- Testes de regressão da Fase B passando: 18 checagens, 0 falhas.
+1. Abra o projeto na Godot 4.6 importando o `project.godot`.
+2. Rode a cena principal com F5.
+3. Na seleção, A/D escolhem o personagem e Enter luta. F8 volta para a
+   seleção, F1 entra no treino e F12 remapeia os controles do P1.
+
+## Estado resumido
+
+- 2 lutadores jogáveis hoje: **Equilibrado** e **Zoner**. Os outros 4 do
+  blueprint e a arte própria ainda faltam.
+- FSM dimensional com 68 estados declarados por lutador, 64 arquivos
+  `.tres` de golpes (golpes folha, variantes e overrides por personagem).
+- Suíte de regressão: **1.287 checagens em 53 arquivos, 0 falhas**.
+- Matriz de balanceamento IA×IA atual (seed 12345, Difícil, 20 partidas
+  por confronto): Equilibrado **35,0%** sem mirrors (14–26), com assimetria
+  de lado a observar no playtest. IA×IA é medição, não veredito humano; o
+  balanceamento fica como está até o playtest ou nova decisão do autor.
+- Online 1v1 com rollback provado em loopback e latência artificial;
+  ainda não testado entre duas máquinas reais.
+- Os sprites atuais são referência de desenvolvimento. O jogo **não está
+  pronto para publicar ou vender** até a arte ser própria ou licenciada;
+  ver [`docs/assets-e-licenca.md`](docs/assets-e-licenca.md).
+
+## Lutadores
+
+### Equilibrado (Balanced)
+
+Lutador de motions, sem charge: 236 + soco (hadouken), 623 + soco
+(shoryuken), 214 + chute (tatsumaki), joudan e divekick, além dos normais
+em pé, agachado e no ar. Vida 1.000. Mistura de arquétipos
+0,3 Zoner / 0,2 Grappler / 0,5 Rushdown. A CPU dele prefere lutar a 180px,
+pressiona e pune bastante.
+
+### Zoner
+
+Lutador de charge: segurar trás → frente + soco solta o projétil (blast) e
+segurar baixo → cima + chute é o anti-aéreo (flash). Não usa 236/623.
+Vida 950 e counter-hit de 1,25×. Mistura 0,7 Zoner / 0,1 Grappler /
+0,2 Rushdown; pelo triângulo de arquétipos, bate cerca de +5,95% no
+Equilibrado (no mirror, o dano não muda). O blast leve tira 65 e não dá
+chip no block; o pesado dá chip. A CPU dele prefere 560px e recua para
+carregar.
+
+Os dois têm dash, air dash (uma vez por pulo), wall cling/wall jump,
+dodge, throw com tech, super throw, guard/stun com guard break e dizzy,
+e golpes de carga segurando o botão (forte com 1,2s, super com 3s;
+reapertar depois de soltar só reacende o brilho, sem mudar o golpe).
+
+## Controles padrão do P1
+
+| Ação | Tecla |
+|---|---|
+| Mover / agachar / pular | Setas |
+| LP (soco leve) | A |
+| HP (soco forte) | D |
+| LK (chute leve) | S |
+| HK (chute forte) | Z |
+| Dash (no ar: air dash) | LP+LK |
+| Throw / throw tech | LK+HP |
+| Dodge | LP+HK |
+| Carregar medidor | segurar HK+HP |
+
+F12 na seleção remapeia direções e botões para outra tecla ou botão de
+gamepad (conflito troca os bindings, R restaura o padrão) e salva em
+`user://key_bindings.cfg`. As telas mostram o binding real do último
+dispositivo usado (prompts dinâmicos), nunca uma tecla que não dispara a
+ação.
+
+## Sistemas explicados
+
+### FSM dimensional e prioridade declarada
+
+Cada estado do lutador tem dimensões de postura (em pé/agachado/ar),
+força (leve/pesado) e tier de cancelamento. O input gera uma consulta, a
+FSM resolve o estado folha e o `CancelComponent` decide se a transição é
+permitida. Quem vence um empate de input ou de estado não depende da
+ordem dos nós na cena: a ordem mora em
+`data/priority/transition_priority.tres` (623 antes de 236, compostos
+antes dos normais) e `tools/validate_priority.gd` confere a tabela.
+
+### Cancelamento
+
+Cancelar é emendar um golpe no outro antes de ele terminar. As regras
+combinam janela de fase (startup/active/recovery), tier, gatling
+(leve → forte), self-cancel, hit-confirm, limite de special-cancels,
+listas por resultado do contato (whiff/block/hit/neutral) e anti-loop de
+golpes já usados na sequência. As exceções por golpe (cancelar no hit
+mas não no block, por exemplo) são a **etapa 2, adiada pelo autor** para
+quando o jogo estiver pronto, decidindo golpe a golpe; nenhuma exceção
+está implementada. `tools/validate_cancel.gd` confere os dados de cancel
+sem rodar o jogo.
+
+### Frame data real e painel F11
+
+Startup, active e recovery de cada golpe são números reais nos `.tres`,
+contados em frames a 60 Hz; a animação só exibe. No treino, **F11** mostra
+o golpe atual, a fase e o frame, startup/active/recovery (variante
+close/far), hitstun/blockstun, vantagem on hit/on block medida e a
+leitura dos mecanismos declarativos abaixo (whiff-lag, orçamento de
+combo, cooldown, golpe condicional e status). É assim que se confere no
+jogo o que cada campo dos dados está fazendo.
+
+### Barra de energia S-Groove
+
+A barra de medidor do rodapé é segmentada em 28 pontinhos que acendem um
+a um conforme o medidor real enche (P1 da esquerda, P2 espelhado da
+direita; cheia vira MAX dourado). É só o desenho, escolhido pelo autor
+entre os grooves do Capcom vs SNK 2: encher atacando, defendendo e no
+charge HK+HP e gastar no super continuam iguais. O super infinito com
+vida baixa do S original não entrou.
+
+### Stance de combate declarada
+
+Stance é uma postura de combate com pool próprio de golpes: o personagem
+declara as stances, os golpes permitidos em cada uma, os universais e os
+estados neutros em que pode trocar. Golpe fora do pool é recusado sem
+gastar medidor, e a stance entra no snapshot/hash/rollback. **Estado
+atual:** Equilibrado e Zoner têm stance única `base` com todos os golpes;
+não há input de troca nem lutador de stance ainda. Um lutador futuro
+declara duas ou mais stances no `.tres`.
+
+### Condições nomeadas com escopo
+
+Condições como `no_chao`, `em_neutro`, `golpe_no_pool`, `medidor_cheio`,
+`carga_pronta` e `tem_veneno` são declaradas nos dados do personagem, com
+escopo global e sobrescrita local por stance. Pré-requisito só permite
+(o gate lê e decide); avanço dispara sozinho (hoje, a aterrissagem).
+Serve para regras novas lerem o estado por nome, sem código solto, e
+`tools/validate_conditions.gd` acusa condição desconhecida ou
+sombreamento não declarado.
+
+### Mecanismos declarativos neutros ou desligados
+
+Os cinco mecanismos abaixo já estão implementados, testados e medidos,
+mas com os valores reais **neutros/desligados nos 64 golpes atuais**:
+hoje eles não mudam nada no jogo. Ligar cada um é decisão do autor,
+golpe a golpe, idealmente no playtest.
+
+- **Whiff-lag** (`whiff_recovery_multiplier`, padrão 1.0): errar o golpe
+  (sem hit nem block) pode deixar a recovery mais longa, por exemplo
+  1,5×, punindo golpe solto no vazio. Com contato, recovery normal.
+- **Orçamento de combo no defensor** (`combo_budget_cost`, padrão 0;
+  fatores padrão 1.0): apanhar em combo enche um medidor no defensor;
+  se um novo combo/reset chegar antes de ele esvaziar, tira menos dano
+  e afasta mais — no canto, quem recua é o atacante. Bloquear não
+  enche. Não há botão de burst: foi a versão do autor, que rejeitou a
+  fuga ativa.
+- **Cooldown por golpe e grupo** (`cooldown_frames`, padrão 0;
+  `cooldown_group`; `cooldown_start` = uso/contato/fim do projétil):
+  depois de usar, o especial espera o tempo declarado, e as versões do
+  mesmo grupo esperam juntas. Em cooldown, o golpe é recusado sem
+  gastar medidor nem carga. Serve, por exemplo, para limitar spam de
+  projétil sem enfraquecer o golpe.
+- **Golpe condicional de uso limitado** (`conditional_trigger` vazio =
+  desligado; gatilhos `counter`, `punish`, `whiffs_seguidos`;
+  `conditional_uses_per_match` padrão 0): cumprida a condição no
+  contato limpo, o golpe dispara uma versão fortalecida (mais dano
+  e/ou launch para juggle), consumindo um uso da partida — persiste
+  entre rounds. Block, whiff e trade não disparam.
+- **Status temporário empilhável** (`status_id` vazio = desligado;
+  `status_duration_frames` padrão 0; `status_clear_on_hit`): efeito que
+  gruda no defensor por alguns segundos — `veneno` (dano por tick sem
+  matar), `trava_movimento` (anda mais devagar) ou `dreno_medidor`
+  (transfere medidor para o oponente). Até 3 ao mesmo tempo, reaplicar
+  renova pela maior duração e acertar limpo pode limpar o status.
+
+### Determinismo e online com rollback
+
+A simulação é determinística: relógio em frames, física própria em ponto
+fixo (1px = 1024 subpixels, integração simultânea, pushbox simétrico,
+detecção de caixas própria), hash de estado por frame, snapshot e
+restauração da luta inteira e replay provado frame a frame. Sobre isso,
+o online 1v1 usa rollback estilo GGPO: input delay padrão de 2 frames,
+predição do input remoto, anel de snapshots, re-simulação quando a
+predição erra e conferência de hash por frame confirmado (divergência é
+reportada como desync, nunca silenciosa). Transporte UDP direto: na
+seleção, **H** hospeda (porta padrão 7777) e **J** entra no IP:porta
+configurado; configuração em `user://online.cfg` ou
+`--online-host`/`--online-join=ip[:porta]`/`--online-delay=N`. Sem
+lobby, matchmaking, espectadores, criptografia ou NAT traversal: host
+atrás de roteador precisa liberar/redirecionar a porta UDP ou estar na
+mesma rede. Provado em loopback e latência artificial; falta testar
+entre duas máquinas reais.
+
+### Treino e ferramentas
+
+- **F1** treino, **F2** dummy (desligado/parado/bloqueando), **F3**
+  reseta posições, **F4** liga/desliga a IA, **F7** dificuldade da IA.
+- **F5/F6** grava e reproduz os inputs do dummy em loop, para treinar
+  defesa e punição (só na sessão).
+- **F9/F10** Combo Trials: checklist de sequências por personagem
+  (3 por lutador), marcando cada golpe que conecta.
+- **F11** frame meter e painel de frame data, como explicado acima.
+- **B** autoria visual de caixas: congela o jogo e mostra hitbox e
+  hurtbox sobre o sprite; `[`/`]` troca o golpe, Tab close/far, `,`/`.`
+  anda frame, setas movem a hitbox (Ctrl = 5px), Shift+setas muda o
+  tamanho, Enter grava no `.tres`, Esc/B cancela sem gravar. A hurtbox é
+  por personagem e postura, mostrada mas não editada aqui.
+- Salvar um `.tres` de golpe com o treino ligado recarrega os números na
+  hora (hot-reload, só rodando pelo editor).
+- **Harness de balanceamento** (`tools/run_balance.gd`): partidas
+  IA×IA com seed fixa, matriz todos contra todos dos dois lados com
+  intervalo de Wilson 95% e fingerprint da medição, e fuzz de inputs
+  aleatórios checando invariantes. Medições com fingerprint diferente
+  são versões diferentes do balanceamento e não devem ser somadas.
+- **Validadores estáticos** (`tools/validate_*.gd`): conferem dados sem
+  jogar — pacote de lutador e licenças, cancel, prioridade, stances,
+  condições, whiff-lag, orçamento de combo, cooldown, golpe
+  condicional e status. Rode ao criar lutador ou mudar dado declarativo.
+
+### Pendências e decisões adiadas
+
+- Outros 4 lutadores do blueprint, arte própria/licenciada no lugar dos
+  sprites de referência, seleção de cenário e áudio.
+- Online entre duas máquinas reais e, se o autor quiser, NAT/lobby.
+- Cancel etapa 2 (exceções por golpe) adiado até o jogo ficar pronto;
+  golpes médios fora, por decisão do autor; valores reais dos
+  mecanismos neutros acima aguardando decisão golpe a golpe.
+- Playtest humano de sensação (canto, jump-ins, anti-aéreo, assimetria
+  de lado, barra S-Groove) ainda é o próximo veredito.
+
+## Histórico detalhado do que entrou
+
+Registro cronológico das entregas, com a medição de cada uma. As seções acima resumem o estado atual; aqui fica o porquê de cada número.
+
 - Fase C concluída: nomes corrigidos (DimensionalFSM, Movement, ThrowHurtBox,
   ProximityBox) e pastas sem espaços.
 - Fase D concluída: dados dos 34 golpes em `data/moves/*.tres` (classe
@@ -39,7 +261,7 @@ em componentes e uma **FSM Dimensional** para os lutadores.
 - Resolução simultânea de hits (trade de verdade) corrigida em 2026-12-17 (decisão do autor, nenhum número de balanceamento mudou): antes, golpe simultâneo dos dois lados virava vitória limpa de quem processa primeiro no frame (P1), porque o primeiro callback de colisão já jogava o defensor pra Hurt e desligava a hitbox dele — no mirror do Equilibrado isso dava 95% pro P1 no harness. Agora os contatos detectados no frame são enfileirados com snapshot do defensor (`components/box/StrikeResolver.gd`) e resolvidos juntos no fim do frame: strike x strike troca dano (double KO = empate), strike limpo vence throw simultâneo, throw x throw vira tech dos dois, bloqueio é decidido pelo snapshot. No harness IA x IA (Difícil, 20 partidas por confronto, seeds 12345 e 777) o mirror do Equilibrado caiu pra 70% pro P1 no total das duas seeds (60% e 80%; resíduo de lado investigado e corrigido no item seguinte) e o confronto sem mirrors ficou Equilibrado 70% (56–24), porque o Equilibrado como P2 também passou a trocar de igual de perto (47,5% → 72,5% contra o Zoner). Ajuste fino no Zoner/personalidade só sobre esta medição nova, decisão do autor; é dado de IA x IA, não veredito humano.
 - Offset simétrico das posturas corrigido em 2026-12-17 (decisão do autor, nenhum número de balanceamento mudou): a hurtbox/corpo tinham offset fixo de -3,9px em x sem espelhar pelo facing, então quem lutava pra direita tinha a hurtbox recuada e +8px de alcance efetivo em normais/throw (LP conectava a 158px pra direita x 150px pra esquerda) — era o resíduo de lado do mirror. Zerado o x de stand/crouch/air no PostureComponent e nas shapes da cena; alcance igualou (LP 154px, HP 175px, throw 142px dos dois lados, travado em teste). No harness IA x IA (Difícil, 20 partidas por confronto, seeds 12345 e 777) o mirror do Equilibrado caiu pra 57,5% pro P1 no total (23–17; 60% e 55%), perto do equilíbrio dentro do ruído da amostra, e o confronto sem mirrors ficou Equilibrado 65% (52–28; 72,5% e 57,5% por seed), rounds de ~40-45s. Ajuste fino no Zoner/personalidade só sobre esta medição nova, decisão do autor; é dado de IA x IA, não veredito humano.
 - Ajuste fino do Zoner aplicado em 2026-12-18 (decisão do autor): vida máxima 900 → 950, desfazendo metade do pacote 4, que tinha sido decidido sob medição contaminada pelas assimetrias corrigidas em 2026-12-17. Equilibrado continua 1.000; blast, counter, triângulo, personalidade, comandos e demais números intactos. No harness IA x IA (Difícil, 20 partidas por confronto, seeds 12345 e 777) o confronto sem mirrors caiu de Equilibrado 65% (52–28) pra 55% (44–36; 57,5% e 52,5% por seed), rounds de ~42-46s, e o mirror do Equilibrado seguiu 57,5% pro P1 (23–17). Pelo critério combinado antes de medir (45–55% = equilíbrio), para por aí; é dado de IA x IA, não veredito humano.
-- Validador de pacote de lutador em 2026-12-19 (ideia do Super Bash Folds, nenhum número de balanceamento mudou): cada lutador tem manifesto JSON em `data/characters/manifests/` declarando os assets que usa, com proveniência e licença por asset (arquivo ou pasta) e marca de referência temporária. `tools/validate_fighters.gd` confere manifesto de todo o roster, asset declarado existente, asset de mídia usado declarado, proveniência/licença preenchidas, sprite compartilhado entre lutadores e bloqueio de publicação/venda para referência temporária ou licença desconhecida (`--strict-publication` sai com código 2 se houver bloqueio). No estado atual ele passa sem erros, mas aponta 269 sprites compartilhados entre Equilibrado e Zoner (o Zoner ainda é o mesmo sprite tingido de verde) e bloqueios de publicação dos dois, porque os sprites de referência têm licença desconhecida — pacote válido para desenvolvimento, não publicável/vendável até entrar arte própria ou licenciada. Como adicionar lutador novo ao manifesto: `data/characters/manifests/README.md`.
+- Validador de pacote de lutador em 2026-12-19 (ideia do Super Bash Folds, nenhum número de balanceamento mudou): cada lutador tem manifesto JSON em `data/characters/manifests/` declarando os assets que usa, com proveniência e licença por asset (arquivo ou pasta) e marca de referência temporária. `tools/validate_fighters.gd` confere manifesto de todo o roster, asset declarado existente, asset de mídia usado declarado, proveniência/licença preenchidas, sprite compartilhado entre lutadores e bloqueio de publicação/venda para referência temporária ou licença desconhecida (`--strict-publication` sai com código 2 se houver bloqueio). No estado atual ele passa sem erros, mas aponta 269 sprites compartilhados entre Equilibrado e Zoner (o Zoner publicado ainda usa o mesmo conjunto de sprites de referência) e bloqueios de publicação dos dois, porque os sprites de referência têm licença desconhecida — pacote válido para desenvolvimento, não publicável/vendável até entrar arte própria ou licenciada. Como adicionar lutador novo ao manifesto: `data/characters/manifests/README.md`.
 - Intervalo de confiança e fingerprint no harness em 2026-12-18 (ideia do STICKBLADE ARENA, nenhum número de balanceamento mudou): o relatório do `tools/run_balance.gd` mostra cada win rate com intervalo de Wilson 95% (ex.: 55,0% [44,1%-65,4%] (44-36)) e um fingerprint da medição, hash dos parâmetros da rodada, dos `.tres` de golpes/personagens (vida, counter, personalidade), do peso do triângulo, da regra de chip e do nível de IA — medições com fingerprint diferente não devem ser somadas, porque são versões diferentes do balanceamento.
 - Reaperto com brilho no shoryuken em 2026-12-19 (decisão do autor, nenhum número de balanceamento mudou): apertar de novo o mesmo botão de soco durante o golpe rearma só o brilho visual da carga, sem congelar o personagem, sem afundar/agachar o sprite, sem matar a subida no ar e sem mudar dano (LP 105, HP 140). Antes, o reaperto reativava a fase de carga: mash no chão derrubava a subida de 195px pra 42px (LP) e de 293px pra 35px (HP), e no ar zerava a velocidade vertical e caía pra FallState. A carga de verdade continua igual: segurar na fase inicial carrega (forte 1,5x com 1,2s, super 2,5x com 3s) e soltar lança; depois do release, reaperto é só visual, também nos outros golpes de carga (hadouken, tatsumaki, joudan), sem travar nenhum deles.
 - Matriz completa automática no harness em 2026-12-19 (ideia do TOKKEN, nenhum número de balanceamento mudou): `--mode=matrix` descobre o roster automaticamente dos `.tres` em `data/characters/` (lutador novo entra só com o arquivo de dados, sem mudar código), roda todos contra todos dos dois lados incluindo mirrors — com os 6 lutadores do blueprint serão 36 confrontos direcionados — e entrega tabela-resumo por confronto com placar, win rate com intervalo de Wilson 95%, duração média do round, fingerprint da medição e sinalização dos confrontos fora da faixa de equilíbrio combinada de 45–55% (mirrors sinalizados à parte, como checagem de assimetria de lado). O modo `--mode=sim` continua igual.
@@ -72,7 +294,8 @@ em componentes e uma **FSM Dimensional** para os lutadores.
 - Golpe condicional declarativo de uso limitado em 2026-12-28 (ideia do Mortal Kombat 11, Krushing Blow, pesquisa diaria, substituto da pressao de guarda do Guilty Gear -Strive- que o autor deixou para depois): cada .tres de golpe declara `conditional_trigger` (vazio = desligado, padrao nos 64 golpes atuais; `counter` = acertar o defensor atacando fora da recovery dele, `punish` = acertar o defensor na recovery do golpe dele, `whiffs_seguidos` = acertar depois de 3 whiffs seguidos do mesmo golpe, contato reseta a sequencia), `conditional_uses_per_match` (padrao 0, nenhum golpe real ativo ainda — decisao golpe a golpe do autor), `conditional_damage_multiplier` (1.0..3.0, aplicado apos scaling/triangulo/counter/orcamento, minimo 1) e `conditional_launch` (knockback pra cima, reacao juggle; em throw so o dano, launch nao se aplica a coreografia). Dispara sozinho no contato limpo com o gatilho cumprido, consumindo 1 uso da partida: persiste entre rounds, zera em partida nova; block, whiff e trade nao disparam nem consomem. Usos consumidos e sequencia de whiffs entram no StateHash e no snapshot/rollback. `tools/validate_conditional.gd` confere gatilho valido, usos 0..10 e multiplicador 1.0..3.0 nos 64 .tres (avisos: gatilho sem usos, usos sem gatilho, efeito morto/neutro), e o painel F11 mostra gatilho/usos restantes/efeito/whiffs. Sem pressao de guarda/shield/burst/assist e sem abrir as excecoes de cancel da etapa 2. Comportamento identico: matriz seed 12345 com os mesmos confrontos e duracoes (Balanced 35,0% [22,1%-50,5%] (14-26) sem mirrors; fingerprint 95d55e085f9282d8 -> 4140796d5924e5a9 porque hasheia os .tres de golpe, que ganharam os campos). Codigo/assets do Mortal Kombat 11 sao proprietarios: ideia reimplementada, nada copiado.
 - Status temporario declarativo empilhavel em 2026-12-29 (ideia do Persona 4 Arena Ultimax, ailments, pesquisa diaria): cada .tres de golpe declara `status_id` (vazio = desligado, padrao nos 64 golpes atuais; `veneno`, `trava_movimento` ou `dreno_medidor`), `status_duration_frames` (padrao 0, nenhum golpe real aplica ainda — decisao golpe a golpe do autor) e `status_clear_on_hit` (o afetado se livra do status ao acertar limpo o oponente; block/trade nao limpam). O CharacterData do defensor declara a regra (`status_max_simultaneous` padrao 3: status diferentes coexistem ate o maximo, reaplicar o mesmo renova pela maior duracao entre restante e nova, aplicar um novo acima do maximo empurra o mais antigo pra fora) e os parametros dos efeitos (`status_effects`: veneno tira `tick_damage` a cada `tick_interval_frames` sem matar, para em 1 HP; trava_movimento multiplica a velocidade de caminhada/corrida por `speed_multiplier`; dreno_medidor transfere `amount` de medidor pro oponente a cada tick). Aplica so no contato limpo e no grab conectado (block e tech nao aplicam; trade aplica nos dois lados, sem limpar os clear_on_hit de ninguem). Timer em frames inteiros no inicio do tick (hitstop pausa), reset de round limpa, lista ordenada/timers entram no StateHash e no snapshot/rollback, e as condicoes nomeadas `tem_veneno`/`tem_trava_movimento`/`tem_dreno_medidor` leem o status ativo. `tools/validate_status.gd` confere id/duracao 0..3600 nos 64 .tres e regra/parametros dos personagens, e o painel F11 mostra o status do golpe e os ativos do defensor com o tempo restante. Sem shield/burst/assist/pressao de guarda e sem abrir as excecoes de cancel da etapa 2. Comportamento identico: matriz seed 12345 com os mesmos confrontos e duracoes (Balanced 35,0% [22,1%-50,5%] (14-26) sem mirrors; fingerprint muda porque hasheia os .tres, que ganharam os campos). Codigo/assets do Persona 4 Arena Ultimax sao proprietarios: ideia reimplementada, nada copiado.
 - Testes combinados: 1287 checagens, 0 falhas, em 53 arquivos de teste (Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 42, frame data real 21, rebinding 34, harness de balanceamento 32, block de projétil da IA 14, avanço/pulo da IA 15, pressão da IA 21, blast do Zoner pacote 2 9, pacote 3 14, pacote 1 9, pacote 4 12, personalidade de CPU 11, trade simultâneo 10, offset simétrico 10, validador de pacote 12, mash do shoryuken 15, autoria de caixas 18, cancel por resultado 27, validador de cancel 17, determinismo 14, snapshot 36, física fixa 22, rollback 28, prompts dinâmicos 29, prioridade de transição declarada 21 e caixas/deslocamento 32 e caixas fase 2 12 e caixas fase 3 22 e caixas fase 5 19 e caixas Ryu deslocamento 58 e caixas Ryu fase 2 26 e caixas Ryu fase 3 89 e caixas Ryu fase 4 92 e caixas Ryu fase 5 16 e alinhamento visual 21 e cobertura da hurtbox 28 e barra S-Groove 18 e stance declarada 36 e condicoes nomeadas 30, whiff-lag 24, orcamento de combo 31, cooldown 37, golpe condicional 34 e status temporario 38).
-- Falta da Fase F: os outros 4 lutadores do blueprint e arte própria (hoje o Zoner usa o mesmo sprite do Equilibrado, com cor verde). Online virou objetivo em 2026-12-21 e o determinismo fechou as etapas 0–5 (hash/replay, frame data real, snapshot, física própria em ponto fixo com espelho exato e rollback online UDP com predição/re-simulação/hash conferido; provado em loopback e com latência artificial, falta testar entre máquinas diferentes).
+- Falta da Fase F: os outros 4 lutadores do blueprint e arte própria (hoje os dois usam sprites de referência). Online virou objetivo em 2026-12-21 e o determinismo fechou as etapas 0–5 (hash/replay, frame data real, snapshot, física própria em ponto fixo com espelho exato e rollback online UDP com predição/re-simulação/hash conferido; provado em loopback e com latência artificial, falta testar entre máquinas diferentes).
+
 
 ## Arquitetura
 
@@ -111,67 +334,17 @@ Cada estado tem dimensões de **postura** (`stance_dim`), **força**
 uma query, a FSM resolve o estado folha e o `CancelComponent` decide se a
 transição é permitida.
 
-## Sistemas
-
-- Ataques stand/crouch/air leves e pesados.
-- Especiais: hadouken, tatsumaki, shoryuken, joudan e divekick.
-- Cancelamentos por tier, janela de fase, gatling, self-cancel, hit confirm, listas por resultado de contato (whiff/block/hit/neutral) e anti-loop de golpes já usados na sequência.
-- Input com histórico, motions, charge e prioridade explícita
-  (shoryuken antes de hadouken).
-- Bloqueio, knockdown, wakeup, throw tech, dizzy, guard broken e wall splat.
-- Hitstop, scaling de combo, stun, guard meter e medidor de especial.
-- Modo treino: F1 liga/desliga, F2 alterna o dummy (desligado/parado/bloqueando), F3 reseta as posições, F5 grava inputs controlando o oponente, F6 reproduz a gravação em loop, F9 liga os Combo Trials (checklist de sequências por personagem, 3 por lutador), F10 pula pro próximo trial e F11 liga o frame meter/painel de frame data (startup/active/recovery, hitstun/blockstun e vantagem on hit/on block medida) e B abre a autoria visual de hitbox/hurtbox por frame (congela, `[`/`]` golpe, Tab close/far, `,`/`.` frame, setas movem, Shift+setas tamanho, Enter grava no `.tres`, Esc/B cancela); reinício com R. Com o treino ligado, salvar um `.tres` em `data/moves/` recarrega os números do golpe na hora (hot-reload), pra balancear sem fechar o jogo.
-- IA do oponente: F4 liga/desliga; aproxima de longe e às vezes usa hadouken, pune de perto e bloqueia ataques. F7 alterna a dificuldade (Fácil/Normal/Difícil).
-- Dois personagens jogáveis: Equilibrado (236/623) e Zoner de charge (trás→frente+soco, baixo→cima+chute), com mistura de arquétipos e triângulo de vantagem nos dados. Menu e seleção: tela de título, A/D escolhem o personagem, Enter luta, F8 volta pra seleção.
-- Mobilidade aérea: air dash com LP+LK no ar (uma vez por pulo), wall cling e wall jump pra sair do canto.
-- Throw normal de perto com LK+HP (e tech com o mesmo comando); super throw também agarra.
-- Comandos compostos: LP+LK dash, LK+HP throw/tech, LP+HK dodge, HK+HP charge de medidor segurando.
-- Controles do P1 remapeáveis: F12 na seleção (setas navegam, Enter captura a nova tecla/botão de gamepad, R volta ao padrão, Esc fecha); salvo em `user://key_bindings.cfg`.
-- Online 1v1 com rollback (etapa 5): na seleção, H hospeda (porta UDP padrão 7777) e J entra no IP:porta configurado, Esc sai; input delay padrão de 2 frames, predição + re-simulação e hash conferido por frame confirmado (desync trava e reporta). Configuração em `user://online.cfg` ou `--online-host`/`--online-join=ip[:porta]`/`--online-delay=N`. Sem lobby/NAT traversal/criptografia: host atrás de roteador precisa liberar a porta UDP.
-
-## Como rodar
-
-1. Abra o projeto na Godot 4.6 importando o `project.godot`.
-2. Rode a cena principal com F5.
 
 ## Testes
 
+São 53 arquivos em `tests/`, 1.287 checagens no total. Rode um teste
+isolado ou a suíte inteira (o `--fixed-fps 60` mantém o relógio da
+simulação no ritmo real; sem ele, testes sensíveis a timing podem
+falhar por velocidade, não por regressão):
+
 ```text
-godot --headless --path . --script res://tests/test_fase_b.gd
-godot --headless --path . --script res://tests/test_fase_d.gd
-godot --headless --path . --script res://tests/test_fase_e.gd
-godot --headless --path . --script res://tests/test_comandos.gd
-godot --headless --path . --script res://tests/test_hot_reload.gd
-godot --headless --path . --script res://tests/test_dummy_record.gd
-godot --headless --path . --script res://tests/test_fase_f.gd
-godot --headless --path . --script res://tests/test_wall_airdash.gd
-godot --headless --path . --script res://tests/test_combo_trials.gd
-godot --headless --path . --script res://tests/test_frame_data.gd
-godot --headless --path . --script res://tests/test_frame_data_real.gd
-godot --headless --path . --script res://tests/test_rebinding.gd
-godot --headless --fixed-fps 60 --path . --script res://tests/test_balance_harness.gd
-godot --headless --fixed-fps 60 --path . --script res://tests/test_ai_projectile_block.gd
-godot --headless --fixed-fps 60 --path . --script res://tests/test_ai_advance_jump.gd
-godot --headless --path . --script res://tests/test_ai_pressure.gd
-godot --headless --fixed-fps 60 --path . --script res://tests/test_zoner_blast_pacote2.gd
-godot --headless --fixed-fps 60 --path . --script res://tests/test_zoner_pacote3.gd
-godot --headless --fixed-fps 60 --path . --script res://tests/test_zoner_pacote1.gd
-godot --headless --fixed-fps 60 --path . --script res://tests/test_zoner_pacote4.gd
-godot --headless --path . --script res://tests/test_ai_personality.gd
-godot --headless --path . --script res://tests/test_trade_simultaneo.gd
-godot --headless --path . --script res://tests/test_offset_simetrico.gd
-godot --headless --path . --script res://tests/test_fighter_package_validator.gd
-godot --headless --path . --script res://tests/test_shoryuken_mash.gd
-godot --headless --path . --script res://tests/test_cancel_por_resultado.gd
-godot --headless --path . --script res://tests/test_box_authoring.gd
-godot --headless --path . --script res://tests/test_validate_cancel.gd
-godot --headless --fixed-fps 60 --path . --script res://tests/test_determinismo.gd
-godot --headless --fixed-fps 60 --path . --script res://tests/test_snapshot.gd
-godot --headless --fixed-fps 60 --path . --script res://tests/test_fisica_fixa.gd
-godot --headless --fixed-fps 60 --path . --script res://tests/test_rollback.gd
-godot --headless --path . --script res://tests/test_prompts_dinamicos.gd
-godot --headless --path . --script res://tests/test_cobertura_hurtbox.gd
-godot --headless --path . --script res://tests/test_barra_s_groove.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/test_fase_b.gd
+for f in tests/test_*.gd; do godot --headless --fixed-fps 60 --path . --script "res://$f" || break; done
 ```
 
 Validadores estáticos (ferramentas, não são testes):
@@ -181,6 +354,8 @@ godot --headless --path . --script res://tools/validate_fighters.gd
 godot --headless --path . --script res://tools/validate_fighters.gd -- --strict-publication
 godot --headless --path . --script res://tools/validate_cancel.gd
 godot --headless --path . --script res://tools/validate_priority.gd
+godot --headless --path . --script res://tools/validate_stances.gd
+godot --headless --path . --script res://tools/validate_conditions.gd
 godot --headless --path . --script res://tools/validate_whiff_lag.gd
 godot --headless --path . --script res://tools/validate_combo_budget.gd
 godot --headless --path . --script res://tools/validate_cooldown.gd
@@ -196,17 +371,18 @@ godot --headless --fixed-fps 60 --path . --script res://tools/run_balance.gd -- 
 godot --headless --fixed-fps 60 --path . --script res://tools/run_balance.gd -- --mode=fuzz --frames=36000 --seed=12345
 ```
 
-Saída esperada: 1287 checagens combinadas, 0 falhas — Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 42, frame data real 21, rebinding 34, harness de balanceamento 32, block de projétil da IA 14, avanço/pulo da IA 15, pressão da IA 21, blast do Zoner pacote 2 9, pacote 3 14, pacote 1 9, pacote 4 12, personalidade de CPU 11, trade simultâneo 10, offset simétrico 10, validador de pacote 12, mash do shoryuken 15, autoria de caixas 18, cancel por resultado 27, validador de cancel 17, determinismo 14, snapshot 36, física fixa 22, rollback 28, prompts dinâmicos 29, prioridade de transição declarada 21 e caixas/deslocamento 32 e caixas fase 2 12 e caixas fase 3 22 e caixas fase 5 19 e caixas Ryu deslocamento 58 e caixas Ryu fase 2 26 e caixas Ryu fase 3 89 e caixas Ryu fase 4 92 e caixas Ryu fase 5 16, alinhamento visual 21, cobertura da hurtbox 28, barra S-Groove 18, stance declarada 36, condicoes nomeadas 30, whiff-lag 24, orcamento de combo 31, cooldown 37, golpe condicional 34 e status temporario 38. Detalhes em
-[`tests/README.md`](tests/README.md).
+Detalhes de cada teste em [`tests/README.md`](tests/README.md).
 
-Ressalvas: a IA foi validada por teste headless, não em partida longa; o timing do hadouken dela pode precisar de ajuste em jogo. Wall jump/air dash também foram validados por teste, não jogando — a sensação no canto e o tempo grudado na parede ainda precisam de confirmação em jogo. O frame meter/painel de frame data também foi validado headless; legibilidade e posição na tela ainda precisam de confirmação jogando. O rebinding também foi validado headless; apertar as teclas de verdade no painel ainda precisa de confirmação jogando.
+Ressalvas: vários sistemas foram validados por teste headless, não em
+partida longa nem jogando — sensação no canto, timing da IA, legibilidade
+do painel F11 e do rebinding ainda precisam de confirmação em jogo.
 
 ## Projetos pesquisados e o que entrou
 
 Pesquisa diária de projetos de jogos de luta comparados com este jogo; só entra o que for aprovado.
 
 - **OmdLab** (https://github.com/omd24/OmdLab) — entrou: hot-reload dos `.tres` de move data no treino. Não usado: editor de animação frame a frame.
-- **OpenKumite** (https://github.com/openkumite/openkumite) — entrou: gravação/reprodução de inputs do dummy no treino (F5/F6). Não usado: rollback online e replay determinístico (Fase G, adiada).
+- **OpenKumite** (https://github.com/openkumite/openkumite) — entrou: gravação/reprodução de inputs do dummy no treino (F5/F6). Não usado: o rollback/replay dele; o rollback deste jogo veio do determinismo (etapa 5).
 - **Ultimate MUGEN** (https://github.com/juninmd/ultimate-mugen) — entrou: Combo Trials no treino (F9/F10). Não usado: modos Arcade/Survival/Tag/Story, marketplace e importação de personagens M.U.G.E.N.
 - **Dangal** (https://forum.snapcraft.io/t/dangal-1-0-a-free-native-2d-fighting-game-for-linux/54877) — proposto, aguardando decisão: props destrutíveis/reativos no cenário. Não usado: roster de 10 lutadores, Arcade com história e boss, continues, ultra com cut-in e distribuição.
 - **Black Trigram** (https://github.com/Hack23/blacktrigram) — entrou: dimensao de stance de combate declarada em dados (pool de golpes por stance, troca so em neutro declarado, validador, snapshot/hash). Não usado: simulador 3D, pontos vitais e arquétipos dele.
