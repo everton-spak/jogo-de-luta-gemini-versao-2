@@ -15,6 +15,16 @@ signal attack_connected(target_box: Component, contact_point: Vector2)
 ## defensor ao acertar em hitstun (0 = neutro). Vem do .tres
 ## via AttackComponent (corpo-a-corpo) ou do launch (projetil).
 @export var combo_budget_cost: int = 0
+## Golpe condicional de uso limitado: declaracao do .tres
+## via AttackComponent (corpo-a-corpo) ou do launch
+## (projetil). Gatilho vazio/usos 0 = desligado.
+@export var conditional_trigger: String = ""
+@export var conditional_uses_per_match: int = 0
+@export var conditional_damage_multiplier: float = 1.0
+@export var conditional_launch: bool = false
+## Estado folha que originou o golpe (chave dos usos por
+## partida e da sequencia de whiffs no Fighter atacante).
+var conditional_move_name: String = ""
 
 var _hit_targets: Array = []
 

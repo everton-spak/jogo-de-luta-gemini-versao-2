@@ -32,8 +32,19 @@ func enqueue_contact(hit_node: HitboxComponent) -> void:
 	if "Invincible" in tags or "KO" in tags or "Knockdown" in tags or "Thrown" in tags or "TechRecovery" in tags:
 		return
 
+	var def_atk = fighter.get_component("AttackComponent")
+	var def_in_recovery: bool = "Attacking" in tags and def_atk \
+		and def_atk.has_method("current_phase") \
+		and String(def_atk.current_phase()) == "recovery"
 	StrikeResolver.enqueue({
 		"kind": "throw",
+		"conditional_trigger": String(hit_node.conditional_trigger),
+		"conditional_uses": int(hit_node.conditional_uses_per_match),
+		"conditional_multiplier": float(
+			hit_node.conditional_damage_multiplier),
+		"conditional_move": String(hit_node.conditional_move_name),
+		"defender_attacking": "Attacking" in tags,
+		"defender_in_recovery": def_in_recovery,
 		"throwbox": self,
 		"attacker": hit_node.fighter,
 		"defender": fighter,
@@ -87,6 +98,30 @@ func resolve_queued_throw(entry: Dictionary) -> void:
 			if factor != 1.0 and throw_damage > 0:
 				throw_damage = maxi(1, int(round(
 					throw_damage * factor)))
+		# Golpe condicional em throw: so o multiplicador de
+		# dano (launch nao se aplica a coreografia do
+		# arremesso); tech nao dispara nem consome.
+		if attacker and is_instance_valid(attacker) \
+				and attacker.has_method("resolve_conditional_hit"):
+			var cond: Dictionary = attacker.resolve_conditional_hit(
+				String(entry.get("conditional_move", "")),
+				String(entry.get("conditional_trigger", "")),
+				int(entry.get("conditional_uses", 0)),
+				float(entry.get("conditional_multiplier", 1.0)),
+				false,
+				{
+					"is_blocking": false,
+					"trade": false,
+					"defender_attacking": bool(
+						entry.get("defender_attacking", false)),
+					"defender_in_recovery": bool(
+						entry.get("defender_in_recovery", false)),
+				})
+			var cmult := float(cond.get("damage_multiplier", 1.0))
+			if bool(cond.get("fired", false)) and cmult != 1.0 \
+					and throw_damage > 0:
+				throw_damage = maxi(1, int(round(
+					throw_damage * cmult)))
 		if health and health.has_method("take_damage") \
 				and throw_damage > 0:
 			health.take_damage(throw_damage)

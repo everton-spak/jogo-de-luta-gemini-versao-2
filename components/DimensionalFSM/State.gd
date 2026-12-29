@@ -37,6 +37,12 @@ var input_buffer: Component
 @export var cooldown_frames: int = 0
 @export var cooldown_group: String = ""
 @export_enum("uso", "contato", "fim_projetil") var cooldown_start: String = "uso"
+# Golpe condicional de uso limitado: vem do .tres (MoveData).
+# Gatilho vazio/usos 0 = desligado (comportamento atual).
+@export var conditional_trigger: String = ""
+@export var conditional_uses_per_match: int = 0
+@export var conditional_damage_multiplier: float = 1.0
+@export var conditional_launch: bool = false
 
 @export_group("Animação")
 @export var animation_name: String = ""
@@ -98,7 +104,9 @@ func _apply_move_data() -> void:
 	for field in ["startup_frames","active_frames","recovery_frames",
 		"active_frames_close","recovery_frames_close",
 		"whiff_recovery_multiplier","combo_budget_cost","cooldown_frames",
-		"cooldown_group","cooldown_start","animation_name",
+		"cooldown_group","cooldown_start","conditional_trigger",
+		"conditional_uses_per_match","conditional_damage_multiplier",
+		"conditional_launch","animation_name",
 		"recovery_state","charge_pause_frame","charge_pause_tick","anim_close","offset_close","size_close",
 		"anim_far","offset_far","size_far","hitbox_offset","hitbox_size","damage",
 		"hitstun","knockback","attack_level","can_cancel_self","spawn_marker_name",

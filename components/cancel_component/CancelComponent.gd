@@ -143,6 +143,8 @@ func confirm_hit(move_name: String = "") -> void:
 	var efetivo := _effective_attack_name(move_name)
 	if fighter and fighter.has_method("notify_cooldown_contact"):
 		fighter.notify_cooldown_contact(efetivo)
+	if fighter and fighter.has_method("notify_conditional_contact"):
+		fighter.notify_conditional_contact(efetivo)
 	hit_confirmed.emit(efetivo)
 
 # Chamado pela resolucao do strike (HurtboxComponent) no atacante quando o
@@ -152,6 +154,8 @@ func confirm_block() -> void:
 		_contact_result = "block"
 	if fighter and fighter.has_method("notify_cooldown_contact"):
 		fighter.notify_cooldown_contact(_effective_attack_name(""))
+	if fighter and fighter.has_method("notify_conditional_contact"):
+		fighter.notify_conditional_contact(_effective_attack_name(""))
 
 func _on_attack_connected(_target_box, _contact_point) -> void:
 	confirm_hit()

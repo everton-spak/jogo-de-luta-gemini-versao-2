@@ -78,6 +78,18 @@ static func resolve_all() -> void:
 					and not bool(s.get("is_blocking", false)):
 				t["cancelled"] = true
 
+	# Trade: strike limpo dos dois lados no mesmo lote.
+	# Marcado pra resolucao saber (golpe condicional nao
+	# dispara em trade).
+	for s in strikes:
+		for other in strikes:
+			if other != s \
+					and other.get("attacker") == s.get("defender") \
+					and other.get("defender") == s.get("attacker") \
+					and not bool(s.get("is_blocking", false)) \
+					and not bool(other.get("is_blocking", false)):
+				s["trade"] = true
+
 	# Strikes primeiro (trade resolve os dois lados), throws depois.
 	for s in strikes:
 		var hurtbox = s.get("hurtbox")

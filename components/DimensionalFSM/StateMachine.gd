@@ -270,6 +270,11 @@ func change_state(new_state_name: String, payload: Dictionary = {}) -> void:
 		if alvo_folha and fighter \
 				and fighter.has_method("note_cooldown_move_used"):
 			fighter.note_cooldown_move_used(current_state)
+		# Idem pro rastreio de whiffs do golpe condicional
+		# (desligado nos dados = nada acontece).
+		if alvo_folha and fighter \
+				and fighter.has_method("note_conditional_move_used"):
+			fighter.note_conditional_move_used(current_state)
 	else:
 		var target_node = find_state_recursive(new_state_name)
 		if target_node: 

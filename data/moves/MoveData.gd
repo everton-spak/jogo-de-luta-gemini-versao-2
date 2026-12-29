@@ -70,6 +70,26 @@ extends Resource
 @export var cooldown_frames: int = 0
 @export var cooldown_group: String = ""
 @export_enum("uso", "contato", "fim_projetil") var cooldown_start: String = "uso"
+# Golpe condicional declarativo de uso limitado (ideia do
+# Mortal Kombat 11, Krushing Blow, aprovada em 2026-12-28):
+# variante fortalecida que dispara sozinha no contato limpo
+# quando o gatilho nomeado e cumprido, consumindo 1 uso por
+# partida (persiste entre rounds, zera em partida nova).
+# Padrao desligado: gatilho vazio e usos 0 nos 64 golpes;
+# nenhum golpe real usa ainda (decisao golpe a golpe).
+# Gatilhos: "counter" (acertar o defensor atacando, fora da
+# recovery dele), "punish" (acertar o defensor na recovery
+# do golpe dele) e "whiffs_seguidos" (acertar depois de 3
+# whiffs seguidos do mesmo golpe; contato reseta a
+# sequencia). Block, whiff e trade nao disparam nem
+# consomem. Efeito: multiplicador de dano (1.0..3.0, apos
+# scaling/triangulo/counter/orcamento) e/ou launch (reacao
+# vira juggle). Faixa valida em
+# tools/validate_conditional.gd.
+@export var conditional_trigger: String = ""
+@export var conditional_uses_per_match: int = 0
+@export var conditional_damage_multiplier: float = 1.0
+@export var conditional_launch: bool = false
 
 @export_group("Animação")
 @export var animation_name: String = ""

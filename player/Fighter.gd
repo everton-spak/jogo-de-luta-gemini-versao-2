@@ -50,6 +50,16 @@ var combo_budget_recoil_total_frames: int = 0
 # snapshot pela reflexao de variaveis e no StateHash.
 var cooldown_timers: Dictionary = {}
 var cooldown_pending: Dictionary = {}
+# Golpe condicional declarativo de uso limitado (Mortal
+# Kombat 11, Krushing Blow, 2026-12-28): usos consumidos
+# por golpe na partida (persiste entre rounds, zera em
+# partida nova), sequencia de whiffs por golpe e
+# rastreio do golpe whiffs_seguidos em andamento. Padrao
+# desligado nos .tres = comportamento atual. Entram no
+# snapshot pela reflexao de variaveis e no StateHash.
+var conditional_uses_consumed: Dictionary = {}
+var conditional_whiff_streak: Dictionary = {}
+var conditional_tracking: Dictionary = {}
 static var _combo_budget_recoil_curve: Curve = null
 var _original_move_data: Dictionary = {}
 var _base_sprite_modulate: Color = Color.WHITE
@@ -207,6 +217,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_tick_cooldowns()
+	_tick_conditional_tracking()
 
 	# 🥊 A PONTE DE COMANDO:
 	# Antes de rodar a física, perguntamos ao Buffer se há um soco/chute
@@ -324,6 +335,7 @@ func apply_character(data: CharacterData) -> void:
 	reset_stance()
 	reset_combo_budget()
 	reset_cooldowns()
+	reset_conditional_match()
 	var health := get_component("HealthComponent") as HealthComponent
 	if health:
 		health.set_max_health(data.max_health)
@@ -713,6 +725,160 @@ func cooldown_hash_part() -> String:
 		partes.append("%s~%s" % [key,
 			String(cooldown_pending[key].get("start", ""))])
 	return ",".join(partes) if not partes.is_empty() else "-"
+
+# ==========================================
+# Golpe condicional de uso limitado
+# ==========================================
+# Variante fortalecida declarada no .tres do golpe
+# (conditional_trigger/conditional_uses_per_match/
+# conditional_damage_multiplier/conditional_launch, padrao
+# desligado). Dispara sozinha no contato limpo quando o
+# gatilho nomeado e cumprido, consumindo 1 uso da partida:
+# persiste entre rounds, zera em partida nova
+# (start_new_match/apply_character). Block, whiff e trade
+# nao disparam nem consomem. Gatilhos:
+# - "counter": defensor atacando, fora da recovery dele;
+# - "punish": defensor na recovery do golpe dele;
+# - "whiffs_seguidos": 3 whiffs seguidos do mesmo golpe
+#   antes de acertar (contato hit/block/trade reseta a
+#   sequencia; cancel/interrupcao sem contato conta whiff).
+# Os nomes sao condicoes de contato avaliadas aqui com o
+# contexto da resolucao; o registro de condicoes nomeadas
+# (ConditionRegistry) le estado do proprio lutador no gate
+# e nao tem contexto de contato, entao nao se aplica aqui.
+# Efeito aplicado por quem resolve o golpe: multiplicador
+# de dano apos scaling/triangulo/counter/orcamento
+# (minimo 1) e/ou launch (knockback pra cima, reacao
+# juggle; em throw o launch nao se aplica, so o dano).
+
+const CONDITIONAL_WHIFFS_NEEDED := 3
+const CONDITIONAL_LAUNCH_KNOCKBACK_Y := -450.0
+
+func reset_conditional_match() -> void:
+	conditional_uses_consumed.clear()
+	conditional_whiff_streak.clear()
+	conditional_tracking.clear()
+
+# Round novo: usos da partida persistem; sequencia de
+# whiffs e rastreio recomecam.
+func reset_conditional_round() -> void:
+	conditional_whiff_streak.clear()
+	conditional_tracking.clear()
+
+func conditional_uses_left(move_name: String,
+		declared_uses: int) -> int:
+	return maxi(0, declared_uses
+		- int(conditional_uses_consumed.get(move_name, 0)))
+
+func conditional_whiffs(move_name: String) -> int:
+	return int(conditional_whiff_streak.get(move_name, 0))
+
+# Golpe entrou de fato (StateMachine.change_state na
+# folha): so whiffs_seguidos precisa rastrear o desfecho.
+func note_conditional_move_used(state) -> void:
+	if state == null:
+		return
+	if String(state.get("conditional_trigger")) \
+			!= "whiffs_seguidos":
+		return
+	if int(state.get("conditional_uses_per_match")) <= 0:
+		return
+	conditional_tracking[String(state.name)] = {
+		"contacted": false,
+		"spawn_tick": int(state.get("spawn_tick")) \
+			if state.get("spawn_tick") != null else 0,
+	}
+
+# Contato confirmado (hit/block/trade) do golpe nomeado:
+# a sequencia de whiffs dele reseta quando o rastreio
+# fechar. Chamado pelo CancelComponent.
+func notify_conditional_contact(move_name: String) -> void:
+	if conditional_tracking.has(move_name):
+		conditional_tracking[move_name]["contacted"] = true
+
+func _tick_conditional_tracking() -> void:
+	if conditional_tracking.is_empty():
+		return
+	var leaf = root_fsm.get_active_leaf() if root_fsm else null
+	var leaf_name := String(leaf.name) if leaf else ""
+	for move_name in conditional_tracking.keys():
+		if move_name == leaf_name:
+			continue
+		var track: Dictionary = conditional_tracking[move_name]
+		if int(track.get("spawn_tick", 0)) > 0 \
+				and _cooldown_projectile_alive(move_name):
+			continue
+		if bool(track.get("contacted", false)):
+			conditional_whiff_streak[move_name] = 0
+		else:
+			conditional_whiff_streak[move_name] = \
+				conditional_whiffs(move_name) + 1
+		conditional_tracking.erase(move_name)
+
+# Resolve o disparo num contato. context: is_blocking,
+# trade, defender_attacking, defender_in_recovery (do
+# snapshot da deteccao). Consome o uso so se disparar.
+func resolve_conditional_hit(move_name: String,
+		trigger: String, declared_uses: int,
+		damage_multiplier: float, launch: bool,
+		context: Dictionary) -> Dictionary:
+	var result := {
+		"fired": false,
+		"damage_multiplier": 1.0,
+		"launch": false,
+		"uses_left": conditional_uses_left(move_name,
+			declared_uses),
+	}
+	if trigger == "" or declared_uses <= 0 \
+			or int(result["uses_left"]) <= 0:
+		return result
+	if bool(context.get("is_blocking", false)) \
+			or bool(context.get("trade", false)):
+		return result
+	var attacking := bool(
+		context.get("defender_attacking", false))
+	var in_recovery := bool(
+		context.get("defender_in_recovery", false))
+	var cumpriu := false
+	match trigger:
+		"counter":
+			cumpriu = attacking and not in_recovery
+		"punish":
+			cumpriu = in_recovery
+		"whiffs_seguidos":
+			cumpriu = conditional_whiffs(move_name) \
+				>= CONDITIONAL_WHIFFS_NEEDED
+	if not cumpriu:
+		return result
+	conditional_uses_consumed[move_name] = \
+		int(conditional_uses_consumed.get(move_name, 0)) + 1
+	result["fired"] = true
+	result["damage_multiplier"] = damage_multiplier
+	result["launch"] = launch
+	result["uses_left"] = conditional_uses_left(move_name,
+		declared_uses)
+	return result
+
+# Leitura ordenada pra hash: "golpe:consumidos/whiffs".
+func conditional_hash_part() -> String:
+	var nomes: Dictionary = {}
+	for nome in conditional_uses_consumed.keys():
+		nomes[nome] = true
+	for nome in conditional_whiff_streak.keys():
+		nomes[nome] = true
+	for nome in conditional_tracking.keys():
+		nomes[nome] = true
+	if nomes.is_empty():
+		return "-"
+	var keys: Array = nomes.keys()
+	keys.sort()
+	var partes: Array[String] = []
+	for nome in keys:
+		partes.append("%s:%d/%d%s" % [nome,
+			int(conditional_uses_consumed.get(nome, 0)),
+			conditional_whiffs(nome),
+			"~" if conditional_tracking.has(nome) else ""])
+	return ",".join(partes)
 
 # ==========================================
 # 🌉 A PONTE PARA OS COMPONENTES

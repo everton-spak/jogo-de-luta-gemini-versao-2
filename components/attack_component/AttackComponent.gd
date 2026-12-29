@@ -301,6 +301,11 @@ func setup_hitbox(state) -> void:
 	hitbox.knockback_force = Vector2(state.knockback.x * f_dir, state.knockback.y)
 	hitbox.attack_level = state.attack_level
 	hitbox.combo_budget_cost = int(state.combo_budget_cost)
+	hitbox.conditional_trigger = String(state.conditional_trigger)
+	hitbox.conditional_uses_per_match = int(state.conditional_uses_per_match)
+	hitbox.conditional_damage_multiplier = float(state.conditional_damage_multiplier)
+	hitbox.conditional_launch = bool(state.conditional_launch)
+	hitbox.conditional_move_name = String(state.name)
 	# Fase E: estados de agarrão ligam is_throw (antes nunca era setado e o
 	# ThrowHurtbox nunca recebia o grab).
 	hitbox.is_throw = state.type_dim in ["super_throw", "throw", "grab"]

@@ -23,6 +23,11 @@ var last_combo_budget_above_cap: bool = false
 var last_combo_budget_damage_factor: float = 1.0
 var last_combo_budget_pushback_factor: float = 1.0
 var last_combo_budget_corner_transfer: float = 0.0
+# Golpe condicional de uso limitado: ultimo disparo
+# aplicado neste defensor, lido por teste/debug/F11.
+var last_conditional_fired: bool = false
+var last_conditional_damage_multiplier: float = 1.0
+var last_conditional_launch: bool = false
 
 # Contato detectado pelo SimPhysics (entered hitbox x hurtbox, ou
 # projetil x hurtbox): enfileira no StrikeResolver com snapshot do
@@ -78,8 +83,31 @@ func _make_snapshot(hit_node: HitboxComponent, contact_point: Vector2,
 		elif dir_string == "DB" and hit_node.attack_level != "high":
 			is_blocking = true
 			block_stance = "crouch"
+	# Defensor na recovery do golpe dele (gatilho punish do
+	# golpe condicional): fase do AttackComponent ou folha
+	# de projetil em recovery ou folha de ataque ja passou
+	# startup+active.
+	var def_in_recovery := false
+	if "Attacking" in tags:
+		var def_atk = fighter.get_component("AttackComponent")
+		if def_atk and def_atk.has_method("current_phase") \
+				and String(def_atk.current_phase()) == "recovery":
+			def_in_recovery = true
+		var def_leaf = main_fsm.get_active_leaf() \
+			if main_fsm.has_method("get_active_leaf") else null
+		if def_leaf:
+			if def_leaf.get("_in_recovery") == true:
+				def_in_recovery = true
+			elif int(def_leaf.get("cancel_tier_dim")) >= 1 \
+					and int(def_leaf.get("startup_frames")) \
+					+ int(def_leaf.get("active_frames")) > 0 \
+					and int(def_leaf.state_frames) >= \
+					int(def_leaf.get("startup_frames")) \
+					+ int(def_leaf.get("active_frames")):
+				def_in_recovery = true
 	return {
 		"tags": tags.duplicate(),
+		"defender_in_recovery": def_in_recovery,
 		"stance": current_stance,
 		"is_blocking": is_blocking,
 		"block_stance": block_stance,
@@ -90,6 +118,12 @@ func _make_snapshot(hit_node: HitboxComponent, contact_point: Vector2,
 		"knockback_force": hit_node.knockback_force,
 		"attack_level": hit_node.attack_level,
 		"combo_budget_cost": int(hit_node.combo_budget_cost),
+		"conditional_trigger": String(hit_node.conditional_trigger),
+		"conditional_uses": int(hit_node.conditional_uses_per_match),
+		"conditional_multiplier": float(
+			hit_node.conditional_damage_multiplier),
+		"conditional_launch": bool(hit_node.conditional_launch),
+		"conditional_move": String(hit_node.conditional_move_name),
 		# Corpo-a-corpo: hitbox filha de componente do lutador.
 		# Projétil: filha do no do projetil (sem recuo no canto).
 		"melee": hit_node.get_parent() is Component,
@@ -99,8 +133,10 @@ func _make_snapshot(hit_node: HitboxComponent, contact_point: Vector2,
 
 # Chamado pelo StrikeResolver no fim do frame da deteccao.
 func resolve_queued_strike(entry: Dictionary) -> void:
+	var snap: Dictionary = entry.get("snapshot", {})
+	snap["trade"] = bool(entry.get("trade", false))
 	var processed: bool = _process_strike(entry.get("hitbox"),
-		entry.get("snapshot", {}))
+		snap)
 	# Projéteis somem ao acertar quando o golpe conectou (não se o alvo estava invencível/KO).
 	# Normalmente o proprio projétil ja se consumiu na deteccao
 	# (com hit-confirm); aqui e so a rede de seguranca.
@@ -210,6 +246,52 @@ func _process_strike(hit_node: HitboxComponent,
 				knockback.x * budget_pushback_factor,
 				knockback.y)
 
+	# PASSO 3.7: golpe condicional de uso limitado (Mortal
+	# Kombat 11). Dispara so no contato limpo com o gatilho
+	# cumprido (counter/punish/whiffs_seguidos), consumindo
+	# 1 uso da partida do atacante; block/whiff/trade nao
+	# disparam nem consomem. Dano multiplica apos scaling,
+	# triangulo/counter e orcamento, minimo 1; launch joga
+	# o knockback pra cima e a reacao vira juggle (KO e
+	# dizzy continuam vencendo). Desligado nos dados =
+	# numeros atuais.
+	last_conditional_fired = false
+	last_conditional_damage_multiplier = 1.0
+	last_conditional_launch = false
+	var conditional_launch_applied := false
+	if not is_blocking and atk_fighter \
+			and is_instance_valid(atk_fighter) \
+			and atk_fighter.has_method("resolve_conditional_hit"):
+		var cond: Dictionary = atk_fighter.resolve_conditional_hit(
+			String(snap.get("conditional_move", "")),
+			String(snap.get("conditional_trigger", "")),
+			int(snap.get("conditional_uses", 0)),
+			float(snap.get("conditional_multiplier", 1.0)),
+			bool(snap.get("conditional_launch", false)),
+			{
+				"is_blocking": is_blocking,
+				"trade": bool(snap.get("trade", false)),
+				"defender_attacking": "Attacking" in tags,
+				"defender_in_recovery": bool(
+					snap.get("defender_in_recovery", false)),
+			})
+		if bool(cond.get("fired", false)):
+			last_conditional_fired = true
+			last_conditional_damage_multiplier = float(
+				cond.get("damage_multiplier", 1.0))
+			last_conditional_launch = bool(
+				cond.get("launch", false))
+			if last_conditional_damage_multiplier != 1.0 \
+					and final_damage > 0:
+				final_damage = maxi(1, int(round(
+					final_damage
+					* last_conditional_damage_multiplier)))
+			if last_conditional_launch:
+				conditional_launch_applied = true
+				knockback = Vector2(knockback.x, minf(
+					knockback.y,
+					Fighter.CONDITIONAL_LAUNCH_KNOCKBACK_Y))
+
 	# PASSO 4: Direção do hit (pra espelhar knockback corretamente).
 	var src_x: float = snap["src_x"]
 	var hit_dir: float = sign(fighter.global_position.x - src_x)
@@ -280,7 +362,8 @@ func _process_strike(hit_node: HitboxComponent,
 			target_type = "ko"          # KO vence tudo (morreu)
 		elif would_dizzy:
 			target_type = "dizzy"        # Stun bar encheu → dizzy
-		elif current_stance == "air" or knockback.y < -100:
+		elif current_stance == "air" or knockback.y < -100 \
+				or conditional_launch_applied:
 			target_type = "juggle"
 		else:
 			target_type = "hurt"

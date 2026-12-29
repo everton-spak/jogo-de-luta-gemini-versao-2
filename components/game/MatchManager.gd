@@ -588,6 +588,13 @@ func start_new_match() -> void:
 	current_round = 1
 	_reset_super_meter(fighter_p1)
 	_reset_super_meter(fighter_p2)
+	# Golpe condicional: usos sao por partida, zeram aqui;
+	# entre rounds persistem (reset de round so limpa a
+	# sequencia de whiffs, ver _reset_single_fighter).
+	if fighter_p1 and fighter_p1.has_method("reset_conditional_match"):
+		fighter_p1.reset_conditional_match()
+	if fighter_p2 and fighter_p2.has_method("reset_conditional_match"):
+		fighter_p2.reset_conditional_match()
 	_begin_round()
 
 func _begin_round() -> void:
@@ -964,6 +971,8 @@ func _reset_single_fighter(f: Fighter, spawn_pos: Vector2, initial_dir: float) -
 		f.reset_combo_budget()
 	if f.has_method("reset_cooldowns"):
 		f.reset_cooldowns()
+	if f.has_method("reset_conditional_round"):
+		f.reset_conditional_round()
 	f.velocity = Vector2.ZERO
 	if "pre_slide_velocity" in f:
 		f.pre_slide_velocity = Vector2.ZERO
@@ -1539,6 +1548,11 @@ func _fd_start_record(leaf) -> Dictionary:
 		"cooldown_frames": int(leaf.get("cooldown_frames")),
 		"cooldown_group": String(leaf.get("cooldown_group")),
 		"cooldown_start": String(leaf.get("cooldown_start")),
+		"conditional_trigger": String(leaf.get("conditional_trigger")),
+		"conditional_uses": int(leaf.get("conditional_uses_per_match")),
+		"conditional_multiplier": float(
+			leaf.get("conditional_damage_multiplier")),
+		"conditional_launch": bool(leaf.get("conditional_launch")),
 		"hitstun_sec": float(md.hitstun) if md else float(leaf.get("hitstun")),
 		"phase": "startup",
 		"elapsed": 0,
@@ -1704,6 +1718,11 @@ func frame_data_snapshot() -> Dictionary:
 		"cooldown_frames": 0, "cooldown_group": "",
 		"cooldown_start": "uso", "cooldown_remaining": 0,
 		"cooldown_pending": false,
+		"conditional_trigger": "", "conditional_uses": 0,
+		"conditional_uses_left": 0,
+		"conditional_multiplier": 1.0,
+		"conditional_launch": false,
+		"conditional_whiffs": 0,
 		"hitstun_frames": 0,
 		"contact_frame": 0,
 		"variant": "",
@@ -1737,6 +1756,12 @@ func frame_data_snapshot() -> Dictionary:
 				fighter_p1.cooldown_remaining_for_state(leaf_cd))
 			snap["cooldown_pending"] = bool(
 				fighter_p1.cooldown_is_pending_for_state(leaf_cd))
+			snap["conditional_uses_left"] = int(
+				fighter_p1.conditional_uses_left(
+					String(rec["name"]),
+					int(rec.get("conditional_uses", 0))))
+			snap["conditional_whiffs"] = int(
+				fighter_p1.conditional_whiffs(String(rec["name"])))
 	# Segmentos do meter: frame data real do .tres (etapa 2), ja com a
 	# variante close/far resolvida no record.
 	var startup := int(rec["startup_tres"])
@@ -1758,6 +1783,13 @@ func frame_data_snapshot() -> Dictionary:
 		"cooldown_frames": int(rec.get("cooldown_frames", 0)),
 		"cooldown_group": String(rec.get("cooldown_group", "")),
 		"cooldown_start": String(rec.get("cooldown_start", "uso")),
+		"conditional_trigger": String(
+			rec.get("conditional_trigger", "")),
+		"conditional_uses": int(rec.get("conditional_uses", 0)),
+		"conditional_multiplier": float(
+			rec.get("conditional_multiplier", 1.0)),
+		"conditional_launch": bool(
+			rec.get("conditional_launch", false)),
 		"hitstun_frames": FrameDataScript.stun_frames(float(rec["hitstun_sec"])),
 		"contact_frame": int(rec["contact_frame"]),
 		"variant": String(rec.get("variant", "")),
@@ -1793,6 +1825,14 @@ func frame_data_text() -> String:
 		String(s.get("cooldown_start", "uso")),
 		int(s.get("cooldown_remaining", 0)),
 		" pendente" if bool(s.get("cooldown_pending", false)) else ""])
+	var cond_txt := String(s.get("conditional_trigger", ""))
+	lines.append("condicional gatilho %s usos %d/%d dano x%.2f launch %s whiffs %d" % [
+		cond_txt if cond_txt != "" else "-",
+		int(s.get("conditional_uses_left", 0)),
+		int(s.get("conditional_uses", 0)),
+		float(s.get("conditional_multiplier", 1.0)),
+		"sim" if bool(s.get("conditional_launch", false)) else "nao",
+		int(s.get("conditional_whiffs", 0))])
 	lines.append("hitstun/blockstun: %df" % s["hitstun_frames"])
 	var adv_line := "vantagem hit %s | block %s" % [
 		FrameDataScript.format_advantage(s["advantage_hit"]),
