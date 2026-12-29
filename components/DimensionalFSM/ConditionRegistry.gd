@@ -27,7 +27,7 @@ extends RefCounted
 const SOURCES: Array = [
 	"on_floor", "neutral_tag", "stance_switch_state",
 	"move_in_pool", "meter_at_least", "dir_charge_ready",
-	"not", "global",
+	"has_status", "not", "global",
 ]
 
 # Declaracao padrao (escopo global), usada quando o personagem
@@ -40,13 +40,21 @@ const DEFAULT_CONDITIONS: Dictionary = {
 	"medidor_cheio": {"source": "meter_at_least", "amount": 100.0},
 	"carga_pronta": {"source": "dir_charge_ready",
 		"dir": "B", "msec": 600.0},
+	"tem_veneno": {"source": "has_status",
+		"status": "veneno"},
+	"tem_trava_movimento": {"source": "has_status",
+		"status": "trava_movimento"},
+	"tem_dreno_medidor": {"source": "has_status",
+		"status": "dreno_medidor"},
 }
 
 # Papel padrao: no_chao e o avanco real existente (aterrissagem
 # do FallState); o resto e pre-requisito (gate nao dispara so).
 const DEFAULT_USAGE: Dictionary = {
 	"prerequisite": ["em_neutro", "pode_trocar_stance",
-		"golpe_no_pool", "medidor_cheio", "carga_pronta"],
+		"golpe_no_pool", "medidor_cheio", "carga_pronta",
+		"tem_veneno", "tem_trava_movimento",
+		"tem_dreno_medidor"],
 	"advance": ["no_chao"],
 }
 
@@ -148,6 +156,13 @@ static func _evaluate_def(fighter, def: Dictionary,
 			var msec := float(context.get("msec",
 				def.get("msec", 600.0)))
 			return charge.is_dir_charge_ready(dir, msec)
+		"has_status":
+			# Status temporario ativo neste lutador
+			# (ailments; leitura do estado snapshotado).
+			var status_id := String(context.get("status",
+				def.get("status", "")))
+			return fighter.has_method("has_status") \
+				and fighter.has_status(status_id)
 		"not":
 			# Inversao de outra condicao nomeada (escopo atual).
 			return not evaluate(fighter,

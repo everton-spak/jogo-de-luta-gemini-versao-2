@@ -28,6 +28,9 @@ var last_combo_budget_corner_transfer: float = 0.0
 var last_conditional_fired: bool = false
 var last_conditional_damage_multiplier: float = 1.0
 var last_conditional_launch: bool = false
+# Status temporario empilhavel: ultimo status aplicado
+# neste defensor, lido por teste/debug/F11.
+var last_status_applied: String = ""
 
 # Contato detectado pelo SimPhysics (entered hitbox x hurtbox, ou
 # projetil x hurtbox): enfileira no StrikeResolver com snapshot do
@@ -124,6 +127,9 @@ func _make_snapshot(hit_node: HitboxComponent, contact_point: Vector2,
 			hit_node.conditional_damage_multiplier),
 		"conditional_launch": bool(hit_node.conditional_launch),
 		"conditional_move": String(hit_node.conditional_move_name),
+		"status_id": String(hit_node.status_id),
+		"status_duration": int(hit_node.status_duration_frames),
+		"status_clear_on_hit": bool(hit_node.status_clear_on_hit),
 		# Corpo-a-corpo: hitbox filha de componente do lutador.
 		# Projétil: filha do no do projetil (sem recuo no canto).
 		"melee": hit_node.get_parent() is Component,
@@ -291,6 +297,30 @@ func _process_strike(hit_node: HitboxComponent,
 				knockback = Vector2(knockback.x, minf(
 					knockback.y,
 					Fighter.CONDITIONAL_LAUNCH_KNOCKBACK_Y))
+
+	# PASSO 3.8: status temporario empilhavel (Persona 4
+	# Arena Ultimax, ailments). Aplica no defensor so no
+	# contato limpo (block nao aplica; trade aplica nos
+	# dois lados, cada resolucao aplica o seu). Quem acertou
+	# limpo se livra dos proprios status clear_on_hit
+	# (block/trade nao limpam). Desligado nos dados =
+	# nada acontece.
+	last_status_applied = ""
+	if not is_blocking:
+		if not bool(snap.get("trade", false)) \
+				and atk_fighter \
+				and is_instance_valid(atk_fighter) \
+				and atk_fighter.has_method(
+					"clear_statuses_on_hit"):
+			atk_fighter.clear_statuses_on_hit()
+		if fighter.has_method("apply_status") \
+				and fighter.apply_status(
+					String(snap.get("status_id", "")),
+					int(snap.get("status_duration", 0)),
+					bool(snap.get(
+						"status_clear_on_hit", true))):
+			last_status_applied = String(
+				snap.get("status_id", ""))
 
 	# PASSO 4: Direção do hit (pra espelhar knockback corretamente).
 	var src_x: float = snap["src_x"]

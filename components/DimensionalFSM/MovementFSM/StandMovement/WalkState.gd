@@ -37,6 +37,10 @@ func physics_update(delta: float) -> void:
 	
 	var is_forward = sign(dir) == sign(facing_dir)
 	var target_speed = forward_speed if is_forward else backward_speed
+	# Trava de movimento (status temporario): multiplicador
+	# declarado no CharacterData; 1.0 sem o status.
+	if fighter and fighter.has_method("status_speed_multiplier"):
+		target_speed *= fighter.status_speed_multiplier()
 	var target_anim = anim_forward if is_forward else anim_backward
 
 	# 3. ATUALIZA A ANIMAÇÃO (Corrigido!)

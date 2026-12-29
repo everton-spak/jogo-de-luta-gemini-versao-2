@@ -57,9 +57,9 @@ extends Resource
 # permite, gate le) de avanco (dispara sozinho no tick).
 # Fontes validas e padroes em ConditionRegistry. Balanced/
 # Zoner declaram o padrao sem sobrescrita: mesmo comportamento.
-@export var conditions: Dictionary = {"no_chao": {"source": "on_floor"}, "em_neutro": {"source": "neutral_tag"}, "pode_trocar_stance": {"source": "stance_switch_state"}, "golpe_no_pool": {"source": "move_in_pool"}, "medidor_cheio": {"source": "meter_at_least", "amount": 100.0}, "carga_pronta": {"source": "dir_charge_ready", "dir": "B", "msec": 600.0}}
+@export var conditions: Dictionary = {"no_chao": {"source": "on_floor"}, "em_neutro": {"source": "neutral_tag"}, "pode_trocar_stance": {"source": "stance_switch_state"}, "golpe_no_pool": {"source": "move_in_pool"}, "medidor_cheio": {"source": "meter_at_least", "amount": 100.0}, "carga_pronta": {"source": "dir_charge_ready", "dir": "B", "msec": 600.0}, "tem_veneno": {"source": "has_status", "status": "veneno"}, "tem_trava_movimento": {"source": "has_status", "status": "trava_movimento"}, "tem_dreno_medidor": {"source": "has_status", "status": "dreno_medidor"}}
 @export var stance_condition_overrides: Dictionary = {}
-@export var condition_usage: Dictionary = {"prerequisite": ["em_neutro", "pode_trocar_stance", "golpe_no_pool", "medidor_cheio", "carga_pronta"], "advance": ["no_chao"]}
+@export var condition_usage: Dictionary = {"prerequisite": ["em_neutro", "pode_trocar_stance", "golpe_no_pool", "medidor_cheio", "carga_pronta", "tem_veneno", "tem_trava_movimento", "tem_dreno_medidor"], "advance": ["no_chao"]}
 @export_group("Orcamento de combo no defensor")
 # Versao do autor do orcamento anti-reset (inspirado no
 # Undizzy/Drama do Skullgirls, SEM botao de burst, decisao de
@@ -78,6 +78,27 @@ extends Resource
 @export var combo_budget_decay_per_frame: int = 2
 @export var combo_budget_damage_factor: float = 1.0
 @export var combo_budget_pushback_factor: float = 1.0
+
+@export_group("Status temporario empilhavel")
+# Ailments do Persona 4 Arena Ultimax adaptados
+# (2026-12-29): regra de empilhamento e parametros dos
+# efeitos nomeados que um golpe pode aplicar neste
+# personagem (status_id/status_duration_frames/
+# status_clear_on_hit no .tres do golpe, padrao desligado
+# nos 64). Ate status_max_simultaneous status diferentes
+# ao mesmo tempo; reaplicar o mesmo renova pela MAIOR
+# duracao entre restante e nova; aplicar um novo acima do
+# maximo empurra o mais antigo pra fora. Efeitos:
+# - veneno: tick_damage a cada tick_interval_frames,
+#   sem matar (para em 1 HP);
+# - trava_movimento: speed_multiplier na caminhada/corrida;
+# - dreno_medidor: amount de medidor a cada
+#   tick_interval_frames, transferido pro oponente.
+# Valores abaixo sao os parametros declarados padrao; so
+# agem se algum golpe aplicar o status (nenhum aplica
+# ainda, decisao golpe a golpe do autor).
+@export var status_max_simultaneous: int = 3
+@export var status_effects: Dictionary = {"veneno": {"tick_interval_frames": 60, "tick_damage": 5}, "trava_movimento": {"speed_multiplier": 0.5}, "dreno_medidor": {"tick_interval_frames": 60, "amount": 5.0}}
 
 @export_group("Hurtbox por postura")
 # Geometria da hurtbox do personagem (fase 5 das caixas do Ryu,

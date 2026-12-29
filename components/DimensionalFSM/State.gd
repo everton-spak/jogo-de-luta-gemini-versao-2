@@ -43,6 +43,11 @@ var input_buffer: Component
 @export var conditional_uses_per_match: int = 0
 @export var conditional_damage_multiplier: float = 1.0
 @export var conditional_launch: bool = false
+# Status temporario empilhavel: vem do .tres (MoveData).
+# Id vazio/duracao 0 = desligado (comportamento atual).
+@export var status_id: String = ""
+@export var status_duration_frames: int = 0
+@export var status_clear_on_hit: bool = true
 
 @export_group("Animação")
 @export var animation_name: String = ""
@@ -106,7 +111,8 @@ func _apply_move_data() -> void:
 		"whiff_recovery_multiplier","combo_budget_cost","cooldown_frames",
 		"cooldown_group","cooldown_start","conditional_trigger",
 		"conditional_uses_per_match","conditional_damage_multiplier",
-		"conditional_launch","animation_name",
+		"conditional_launch","status_id","status_duration_frames",
+		"status_clear_on_hit","animation_name",
 		"recovery_state","charge_pause_frame","charge_pause_tick","anim_close","offset_close","size_close",
 		"anim_far","offset_far","size_far","hitbox_offset","hitbox_size","damage",
 		"hitstun","knockback","attack_level","can_cancel_self","spawn_marker_name",

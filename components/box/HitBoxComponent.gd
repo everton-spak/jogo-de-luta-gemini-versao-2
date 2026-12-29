@@ -25,6 +25,12 @@ signal attack_connected(target_box: Component, contact_point: Vector2)
 ## Estado folha que originou o golpe (chave dos usos por
 ## partida e da sequencia de whiffs no Fighter atacante).
 var conditional_move_name: String = ""
+## Status temporario empilhavel: declaracao do .tres via
+## AttackComponent (corpo-a-corpo) ou do launch (projetil).
+## Id vazio/duracao 0 = desligado.
+@export var status_id: String = ""
+@export var status_duration_frames: int = 0
+@export var status_clear_on_hit: bool = true
 
 var _hit_targets: Array = []
 

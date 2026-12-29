@@ -90,6 +90,23 @@ extends Resource
 @export var conditional_uses_per_match: int = 0
 @export var conditional_damage_multiplier: float = 1.0
 @export var conditional_launch: bool = false
+# Status temporario declarativo empilhavel (ideia do Persona
+# 4 Arena Ultimax, ailments, aprovada em 2026-12-29): o golpe
+# aplica no defensor um efeito temporario nomeado
+# (status_id: "veneno", "trava_movimento" ou
+# "dreno_medidor"; parametros do efeito no CharacterData do
+# defensor) por status_duration_frames frames. Padrao
+# desligado: id vazio e duracao 0 nos 64 golpes; nenhum
+# golpe real aplica ainda (decisao golpe a golpe). Aplica so
+# no contato limpo e no grab conectado (block e tech nao
+# aplicam; trade aplica nos dois). status_clear_on_hit:
+# o afetado se livra deste status ao acertar limpo o
+# oponente (block/trade nao limpam). Empilhamento, refresh
+# e expiracao no Fighter; faixa valida em
+# tools/validate_status.gd.
+@export var status_id: String = ""
+@export var status_duration_frames: int = 0
+@export var status_clear_on_hit: bool = true
 
 @export_group("Animação")
 @export var animation_name: String = ""

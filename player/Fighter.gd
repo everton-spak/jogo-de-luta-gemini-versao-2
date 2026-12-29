@@ -60,6 +60,17 @@ var cooldown_pending: Dictionary = {}
 var conditional_uses_consumed: Dictionary = {}
 var conditional_whiff_streak: Dictionary = {}
 var conditional_tracking: Dictionary = {}
+# Status temporario empilhavel (Persona 4 Arena Ultimax,
+# ailments, 2026-12-29): lista ordenada de efeitos ativos
+# neste lutador, cada um {id, remaining, age, seq,
+# clear_on_hit}. Regra/parametros no CharacterData
+# (status_max_simultaneous/status_effects); declaracao por
+# golpe no .tres (status_id/status_duration_frames/
+# status_clear_on_hit, padrao desligado = comportamento
+# atual). Entram no snapshot pela reflexao de variaveis e
+# no StateHash (status_hash_part).
+var active_statuses: Array = []
+var status_next_seq: int = 0
 static var _combo_budget_recoil_curve: Curve = null
 var _original_move_data: Dictionary = {}
 var _base_sprite_modulate: Color = Color.WHITE
@@ -218,6 +229,7 @@ func _physics_process(delta: float) -> void:
 
 	_tick_cooldowns()
 	_tick_conditional_tracking()
+	_tick_statuses()
 
 	# 🥊 A PONTE DE COMANDO:
 	# Antes de rodar a física, perguntamos ao Buffer se há um soco/chute
@@ -336,6 +348,7 @@ func apply_character(data: CharacterData) -> void:
 	reset_combo_budget()
 	reset_cooldowns()
 	reset_conditional_match()
+	reset_statuses()
 	var health := get_component("HealthComponent") as HealthComponent
 	if health:
 		health.set_max_health(data.max_health)
@@ -879,6 +892,197 @@ func conditional_hash_part() -> String:
 			conditional_whiffs(nome),
 			"~" if conditional_tracking.has(nome) else ""])
 	return ",".join(partes)
+
+
+# ==========================================
+# Status temporario empilhavel (ailments)
+# ==========================================
+# Efeito temporario ortogonal a FSM, declarado por golpe
+# no .tres (status_id/status_duration_frames/
+# status_clear_on_hit, padrao desligado nos 64) e com
+# regra/parametros no CharacterData do defensor
+# (status_max_simultaneous, padrao 3, e status_effects).
+# Aplica so no contato limpo e no grab conectado (block e
+# tech nao aplicam; trade aplica nos dois lados).
+# Empilhamento: status diferentes coexistem ate o maximo
+# declarado; reaplicar o mesmo renova pela MAIOR duracao
+# entre restante e nova (sem virar o mais novo); aplicar
+# um novo acima do maximo empurra o mais antigo pra fora.
+# O afetado se livra dos status com clear_on_hit ao
+# acertar limpo o oponente (block/trade nao limpam; grab
+# conectado limpa, tech nao). Timer em frames inteiros no
+# inicio do tick (hitstop pausa, igual cooldown/orcamento);
+# expira ao zerar. Reset de round limpa tudo. Efeitos:
+# - veneno: tick_damage a cada tick_interval_frames, sem
+#   matar (para em 1 HP);
+# - trava_movimento: speed_multiplier em Walk/Run;
+# - dreno_medidor: amount a cada tick_interval_frames,
+#   transferido pro oponente (so o que realmente drenou).
+
+const STATUS_IDS: Array = ["veneno", "trava_movimento",
+	"dreno_medidor"]
+
+func reset_statuses() -> void:
+	active_statuses.clear()
+	status_next_seq = 0
+
+func status_max_simultaneous() -> int:
+	return int(character_data.status_max_simultaneous) \
+		if character_data else 3
+
+func status_effect_params(status_id: String) -> Dictionary:
+	if character_data \
+			and typeof(character_data.status_effects) \
+				== TYPE_DICTIONARY:
+		var params = character_data.status_effects.get(
+			status_id, {})
+		if typeof(params) == TYPE_DICTIONARY:
+			return params
+	return {}
+
+func has_status(status_id: String) -> bool:
+	return status_remaining(status_id) > 0
+
+func status_remaining(status_id: String) -> int:
+	for entry in active_statuses:
+		if String(entry.get("id", "")) == status_id:
+			return int(entry.get("remaining", 0))
+	return 0
+
+# Aplica (ou renova) um status neste lutador. Id vazio/
+# desconhecido ou duracao <= 0 nao aplica (desligado).
+# Devolve true se o status ficou ativo.
+func apply_status(status_id: String, duration_frames: int,
+		clear_on_hit: bool = true) -> bool:
+	if status_id == "" or duration_frames <= 0 \
+			or not (status_id in STATUS_IDS):
+		return false
+	for entry in active_statuses:
+		if String(entry.get("id", "")) == status_id:
+			# Refresh pela maior duracao; idade/ordem
+			# (seq) preservadas, clear segue a nova
+			# declaracao.
+			entry["remaining"] = maxi(
+				int(entry.get("remaining", 0)),
+				duration_frames)
+			entry["clear_on_hit"] = clear_on_hit
+			return true
+	var maximo := status_max_simultaneous()
+	if maximo <= 0:
+		return false
+	while active_statuses.size() >= maximo:
+		# Empurra o mais antigo (menor seq) pra fora.
+		var oldest := 0
+		for i in active_statuses.size():
+			if int(active_statuses[i].get("seq", 0)) \
+					< int(active_statuses[oldest].get(
+						"seq", 0)):
+				oldest = i
+		active_statuses.remove_at(oldest)
+	active_statuses.append({
+		"id": status_id,
+		"remaining": duration_frames,
+		"age": 0,
+		"seq": status_next_seq,
+		"clear_on_hit": clear_on_hit,
+	})
+	status_next_seq += 1
+	return true
+
+# Afetado acertou limpo: sai todo status clear_on_hit.
+# Devolve quantos sairam.
+func clear_statuses_on_hit() -> int:
+	var removidos := 0
+	for i in range(active_statuses.size() - 1, -1, -1):
+		if bool(active_statuses[i].get(
+				"clear_on_hit", true)):
+			active_statuses.remove_at(i)
+			removidos += 1
+	return removidos
+
+func status_speed_multiplier() -> float:
+	if not has_status("trava_movimento"):
+		return 1.0
+	return float(status_effect_params("trava_movimento").get(
+		"speed_multiplier", 1.0))
+
+func _tick_statuses() -> void:
+	if active_statuses.is_empty():
+		return
+	for i in range(active_statuses.size() - 1, -1, -1):
+		var entry: Dictionary = active_statuses[i]
+		entry["age"] = int(entry.get("age", 0)) + 1
+		entry["remaining"] = int(
+			entry.get("remaining", 0)) - 1
+		_tick_status_effect(entry)
+		if int(entry.get("remaining", 0)) <= 0:
+			active_statuses.remove_at(i)
+
+func _tick_status_effect(entry: Dictionary) -> void:
+	var status_id := String(entry.get("id", ""))
+	var params := status_effect_params(status_id)
+	var interval := int(params.get(
+		"tick_interval_frames", 0))
+	if interval <= 0 or int(entry.get("age", 0)) % interval != 0:
+		return
+	match status_id:
+		"veneno":
+			var health = get_component("HealthComponent")
+			if health:
+				# Veneno nao mata: para em 1 HP.
+				var dano := mini(
+					int(params.get("tick_damage", 0)),
+					maxi(0, int(health.current_health) - 1))
+				if dano > 0:
+					health.take_damage(dano)
+		"dreno_medidor":
+			var bar = get_component("MeterBar")
+			if bar:
+				var drenado := minf(
+					float(params.get("amount", 0.0)),
+					float(bar.current_value))
+				if drenado > 0.0:
+					bar.subtract(drenado)
+					if target_fighter \
+							and is_instance_valid(
+								target_fighter):
+						var alvo = target_fighter \
+							.get_component("MeterBar")
+						if alvo:
+							alvo.add(drenado)
+
+# Leitura ordenada pra hash/painel: "id:restante/idade#seq"
+# na ordem de aplicacao (seq), com "!" se clear_on_hit.
+func status_hash_part() -> String:
+	if active_statuses.is_empty():
+		return "-"
+	var ordenados: Array = active_statuses.duplicate()
+	ordenados.sort_custom(func(a, b):
+		return int(a.get("seq", 0)) < int(b.get("seq", 0)))
+	var partes: Array[String] = []
+	for entry in ordenados:
+		partes.append("%s:%d/%d#%d%s" % [
+			String(entry.get("id", "")),
+			int(entry.get("remaining", 0)),
+			int(entry.get("age", 0)),
+			int(entry.get("seq", 0)),
+			"!" if bool(entry.get("clear_on_hit", true))
+				else ""])
+	return ",".join(partes)
+
+# Texto curto pro painel F11: "veneno 180f, trava 90f" ou "-".
+func status_text() -> String:
+	if active_statuses.is_empty():
+		return "-"
+	var ordenados: Array = active_statuses.duplicate()
+	ordenados.sort_custom(func(a, b):
+		return int(a.get("seq", 0)) < int(b.get("seq", 0)))
+	var partes: Array[String] = []
+	for entry in ordenados:
+		partes.append("%s %df" % [
+			String(entry.get("id", "")),
+			int(entry.get("remaining", 0))])
+	return ", ".join(partes)
 
 # ==========================================
 # 🌉 A PONTE PARA OS COMPONENTES

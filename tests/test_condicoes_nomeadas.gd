@@ -55,9 +55,9 @@ func _init() -> void:
 	# --- Dados reais: padrao declarado, sem sobrescrita ---
 	var balanced = load("res://data/characters/balanced.tres")
 	var zoner = load("res://data/characters/zoner.tres")
-	check(balanced.conditions.size() == 6
-		and zoner.conditions.size() == 6,
-		"balanced/zoner declaram as 6 condicoes padrao")
+	check(balanced.conditions.size() == 9
+		and zoner.conditions.size() == 9,
+		"balanced/zoner declaram as 9 condicoes padrao (6 + tem_*)")
 	check(balanced.stance_condition_overrides.is_empty()
 		and zoner.stance_condition_overrides.is_empty(),
 		"sem sobrescrita local nos dois (so escopo global)")

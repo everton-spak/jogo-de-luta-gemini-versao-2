@@ -84,7 +84,7 @@ func hit_center_fixed() -> Vector2i:
 func hit_radius_fixed() -> int:
 	return SimPhysicsScript.to_fixed(HIT_RADIUS * absf(scale.x))
 
-func launch(dir: float, speed: float, attacker: Node, dmg: int, hitstun: float, knockback: Vector2, speed_y: float = 0.0, combo_budget_cost: int = 0, conditional: Dictionary = {}) -> void:
+func launch(dir: float, speed: float, attacker: Node, dmg: int, hitstun: float, knockback: Vector2, speed_y: float = 0.0, combo_budget_cost: int = 0, conditional: Dictionary = {}, status: Dictionary = {}) -> void:
 	sync_sim_from_node()
 	_direction = dir
 	_speed = speed
@@ -111,6 +111,11 @@ func launch(dir: float, speed: float, attacker: Node, dmg: int, hitstun: float, 
 		_hitbox.conditional_launch = bool(
 			conditional.get("launch", false))
 		_hitbox.conditional_move_name = source_move_name
+		_hitbox.status_id = String(status.get("id", ""))
+		_hitbox.status_duration_frames = int(
+			status.get("duration", 0))
+		_hitbox.status_clear_on_hit = bool(
+			status.get("clear_on_hit", true))
 		_hitbox.enable_box()
 
 	_anim.flip_h = dir < 0.0

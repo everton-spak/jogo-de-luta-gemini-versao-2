@@ -12,13 +12,19 @@ func _ready() -> void:
 	direction_dim = "forward"
 	recovery_state = "IdleState"
 
+func _run_speed() -> float:
+	# Trava de movimento (status temporario): 1.0 sem ele.
+	if fighter and fighter.has_method("status_speed_multiplier"):
+		return run_speed * fighter.status_speed_multiplier()
+	return run_speed
+
 func enter(payload: Dictionary = {}) -> void:
 	super.enter(payload)
 	var query_dict = payload.get("query", {})
 	_current_dir = query_dict.get("dir_x", 1.0)
 	
 	if fighter:
-		fighter.velocity.x = run_speed * _current_dir
+		fighter.velocity.x = _run_speed() * _current_dir
 		fighter.velocity.y = 0
 		if posture: posture.apply("stand")
 		
@@ -30,7 +36,7 @@ func physics_update(_delta: float) -> void:
 	if not fighter: return
 	
 	# 1. Aplica a física contínua
-	fighter.velocity.x = run_speed * _current_dir
+	fighter.velocity.x = _run_speed() * _current_dir
 
 	# 2. Verifica o Input do jogador
 	var input_comp = fighter.get_component("InputComponent")

@@ -973,6 +973,8 @@ func _reset_single_fighter(f: Fighter, spawn_pos: Vector2, initial_dir: float) -
 		f.reset_cooldowns()
 	if f.has_method("reset_conditional_round"):
 		f.reset_conditional_round()
+	if f.has_method("reset_statuses"):
+		f.reset_statuses()
 	f.velocity = Vector2.ZERO
 	if "pre_slide_velocity" in f:
 		f.pre_slide_velocity = Vector2.ZERO
@@ -1553,6 +1555,9 @@ func _fd_start_record(leaf) -> Dictionary:
 		"conditional_multiplier": float(
 			leaf.get("conditional_damage_multiplier")),
 		"conditional_launch": bool(leaf.get("conditional_launch")),
+		"status_id": String(leaf.get("status_id")),
+		"status_duration": int(leaf.get("status_duration_frames")),
+		"status_clear_on_hit": bool(leaf.get("status_clear_on_hit")),
 		"hitstun_sec": float(md.hitstun) if md else float(leaf.get("hitstun")),
 		"phase": "startup",
 		"elapsed": 0,
@@ -1723,6 +1728,9 @@ func frame_data_snapshot() -> Dictionary:
 		"conditional_multiplier": 1.0,
 		"conditional_launch": false,
 		"conditional_whiffs": 0,
+		"status_id": "", "status_duration": 0,
+		"status_clear_on_hit": true,
+		"status_defender": "-",
 		"hitstun_frames": 0,
 		"contact_frame": 0,
 		"variant": "",
@@ -1746,6 +1754,9 @@ func frame_data_snapshot() -> Dictionary:
 			fighter_p2.combo_budget_damage_factor())
 		snap["combo_budget_pushback_factor"] = float(
 			fighter_p2.combo_budget_pushback_factor())
+		if fighter_p2.has_method("status_text"):
+			snap["status_defender"] = String(
+				fighter_p2.status_text())
 	if rec.is_empty():
 		return snap
 	if fighter_p1:
@@ -1790,6 +1801,10 @@ func frame_data_snapshot() -> Dictionary:
 			rec.get("conditional_multiplier", 1.0)),
 		"conditional_launch": bool(
 			rec.get("conditional_launch", false)),
+		"status_id": String(rec.get("status_id", "")),
+		"status_duration": int(rec.get("status_duration", 0)),
+		"status_clear_on_hit": bool(
+			rec.get("status_clear_on_hit", true)),
 		"hitstun_frames": FrameDataScript.stun_frames(float(rec["hitstun_sec"])),
 		"contact_frame": int(rec["contact_frame"]),
 		"variant": String(rec.get("variant", "")),
@@ -1833,6 +1848,13 @@ func frame_data_text() -> String:
 		float(s.get("conditional_multiplier", 1.0)),
 		"sim" if bool(s.get("conditional_launch", false)) else "nao",
 		int(s.get("conditional_whiffs", 0))])
+	var status_txt := String(s.get("status_id", ""))
+	lines.append("status %s %df limpa-ao-acertar %s | defensor: %s" % [
+		status_txt if status_txt != "" else "-",
+		int(s.get("status_duration", 0)),
+		"sim" if bool(s.get("status_clear_on_hit", true))
+			else "nao",
+		String(s.get("status_defender", "-"))])
 	lines.append("hitstun/blockstun: %df" % s["hitstun_frames"])
 	var adv_line := "vantagem hit %s | block %s" % [
 		FrameDataScript.format_advantage(s["advantage_hit"]),

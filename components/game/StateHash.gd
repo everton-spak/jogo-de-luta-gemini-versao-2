@@ -79,6 +79,7 @@ static func _fighter_part(fighter: Fighter, mirror: bool) -> String:
 		str(int(fighter.combo_budget_recoil_frames_left)),
 		fighter.cooldown_hash_part(),
 		fighter.conditional_hash_part(),
+		fighter.status_hash_part(),
 	])
 
 static func _projectiles_part(mm: MatchManager, mirror: bool) -> String:

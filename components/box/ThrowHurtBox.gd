@@ -43,6 +43,9 @@ func enqueue_contact(hit_node: HitboxComponent) -> void:
 		"conditional_multiplier": float(
 			hit_node.conditional_damage_multiplier),
 		"conditional_move": String(hit_node.conditional_move_name),
+		"status_id": String(hit_node.status_id),
+		"status_duration": int(hit_node.status_duration_frames),
+		"status_clear_on_hit": bool(hit_node.status_clear_on_hit),
 		"defender_attacking": "Attacking" in tags,
 		"defender_in_recovery": def_in_recovery,
 		"throwbox": self,
@@ -125,6 +128,19 @@ func resolve_queued_throw(entry: Dictionary) -> void:
 		if health and health.has_method("take_damage") \
 				and throw_damage > 0:
 			health.take_damage(throw_damage)
+		# Status temporario em throw: grab conectado aplica
+		# no defensor e limpa os clear_on_hit do
+		# arremessador (tech nao aplica nem limpa).
+		if attacker and is_instance_valid(attacker) \
+				and attacker.has_method(
+					"clear_statuses_on_hit"):
+			attacker.clear_statuses_on_hit()
+		if fighter.has_method("apply_status"):
+			fighter.apply_status(
+				String(entry.get("status_id", "")),
+				int(entry.get("status_duration", 0)),
+				bool(entry.get(
+					"status_clear_on_hit", true)))
 	main_fsm.enter(payload)
 
 	# Hit-confirm/hitstop do arremessador so quando o throw resolve

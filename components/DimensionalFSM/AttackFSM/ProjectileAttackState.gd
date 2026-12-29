@@ -147,5 +147,10 @@ func _spawn_projectile() -> void:
 			"uses": conditional_uses_per_match,
 			"multiplier": conditional_damage_multiplier,
 			"launch": conditional_launch,
+		},
+		{
+			"id": status_id,
+			"duration": status_duration_frames,
+			"clear_on_hit": status_clear_on_hit,
 		}
 	)

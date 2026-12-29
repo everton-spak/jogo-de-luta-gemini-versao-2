@@ -306,6 +306,9 @@ func setup_hitbox(state) -> void:
 	hitbox.conditional_damage_multiplier = float(state.conditional_damage_multiplier)
 	hitbox.conditional_launch = bool(state.conditional_launch)
 	hitbox.conditional_move_name = String(state.name)
+	hitbox.status_id = String(state.status_id)
+	hitbox.status_duration_frames = int(state.status_duration_frames)
+	hitbox.status_clear_on_hit = bool(state.status_clear_on_hit)
 	# Fase E: estados de agarrão ligam is_throw (antes nunca era setado e o
 	# ThrowHurtbox nunca recebia o grab).
 	hitbox.is_throw = state.type_dim in ["super_throw", "throw", "grab"]

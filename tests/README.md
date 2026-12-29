@@ -443,3 +443,26 @@ frames/grupo/gatilho/restante/pendente, e snapshot
 restaurando timer/pendencia com re-simulacao convergente.
 Rode com
 `godot --headless --fixed-fps 60 --path . --script res://tests/test_cooldown.gd`.
+
+## Status temporario declarativo empilhavel
+
+`test_status_temporario.gd` (38 checagens): os ailments do
+Persona 4 Arena Ultimax (aprovado em 2026-12-29) —
+`status_id`/`status_duration_frames`/`status_clear_on_hit`
+no .tres com padrao desligado nos 64 golpes reais e
+regra/parametros no CharacterData (maximo 3 simultaneos,
+refresh pela maior duracao, mais antigo sai), sintetico
+aplicando so no contato limpo e no grab (block nao
+aplica), afetado limpando clear_on_hit ao acertar limpo
+(golpe bloqueado nao limpa), veneno tickando a cada 60f
+sem matar (para em 1 HP), dreno transferindo medidor
+pro oponente, trava multiplicando velocidade por 0.5,
+condicoes `tem_*` lendo o status, expiracao por frames,
+reset de round limpando, validador
+`tools/validate_status.gd` sem erros no projeto e
+pegando id desconhecido, duracao fora da faixa, clear
+nao booleano, maximo simultaneo e parametros invalidos,
+painel F11 mostrando status do golpe e ativos do
+defensor, e snapshot restaurando lista/timers com
+re-simulacao convergente. Rode com
+`godot --headless --fixed-fps 60 --path . --script res://tests/test_status_temporario.gd`.
