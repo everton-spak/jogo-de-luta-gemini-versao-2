@@ -80,6 +80,7 @@ static func _fighter_part(fighter: Fighter, mirror: bool) -> String:
 		fighter.cooldown_hash_part(),
 		fighter.conditional_hash_part(),
 		fighter.status_hash_part(),
+		fighter.armor_hash_part(),
 	])
 
 static func _projectiles_part(mm: MatchManager, mirror: bool) -> String:

@@ -71,6 +71,20 @@ var conditional_tracking: Dictionary = {}
 # no StateHash (status_hash_part).
 var active_statuses: Array = []
 var status_next_seq: int = 0
+# Janela de armadura declarativa por golpe (Tekken 8,
+# Power Crush, 2026-12-30): hits de armadura restantes
+# da execucao atual do golpe (armor_move_key =
+# "golpe#enter_serial" da folha; execucao nova renova),
+# e atraso de absorcao restante (frames com o relogio
+# do golpe congelado apos absorver). Declaracao no .tres
+# (armor_start_frame/armor_end_frame/armor_max_hits/
+# armor_damage_multiplier/armor_vs/
+# armor_absorb_delay_frames, padrao desligado =
+# comportamento atual). Entram no snapshot pela reflexao
+# de variaveis e no StateHash (armor_hash_part).
+var armor_hits_remaining: int = 0
+var armor_move_key: String = ""
+var armor_delay_frames_left: int = 0
 static var _combo_budget_recoil_curve: Curve = null
 var _original_move_data: Dictionary = {}
 var _base_sprite_modulate: Color = Color.WHITE
@@ -230,6 +244,13 @@ func _physics_process(delta: float) -> void:
 	_tick_cooldowns()
 	_tick_conditional_tracking()
 	_tick_statuses()
+	# Atraso de absorcao da armadura: congela o relogio
+	# do golpe (FSM nao atualiza) pelos frames declarados;
+	# buffer ja capturou o input e os timers acima seguem.
+	if armor_delay_frames_left > 0:
+		armor_delay_frames_left -= 1
+		_frozen_this_tick = true
+		return
 
 	# 🥊 A PONTE DE COMANDO:
 	# Antes de rodar a física, perguntamos ao Buffer se há um soco/chute
@@ -349,6 +370,7 @@ func apply_character(data: CharacterData) -> void:
 	reset_cooldowns()
 	reset_conditional_match()
 	reset_statuses()
+	reset_armor()
 	var health := get_component("HealthComponent") as HealthComponent
 	if health:
 		health.set_max_health(data.max_health)
@@ -1083,6 +1105,136 @@ func status_text() -> String:
 			String(entry.get("id", "")),
 			int(entry.get("remaining", 0))])
 	return ", ".join(partes)
+
+# ==========================================
+# Janela de armadura declarativa (Tekken 8, Power
+# Crush): o golpe em execucao declara nos dados uma
+# janela de frames em que absorve hits de certos tipos
+# tomando o dano sem hitstun nem interrupcao. Padrao
+# desligado nos 64 golpes = comportamento atual.
+# ==========================================
+
+func reset_armor() -> void:
+	armor_hits_remaining = 0
+	armor_move_key = ""
+	armor_delay_frames_left = 0
+
+# Declaracao de armadura da folha ativa + frame atual
+# do golpe (relogio do AttackComponent, do projetil ou
+# state_frames, igual ao painel F11). {} se sem folha.
+func current_armor_declaration() -> Dictionary:
+	if not root_fsm or not root_fsm.has_method(
+			"get_active_leaf"):
+		return {}
+	var leaf = root_fsm.get_active_leaf()
+	if leaf == null:
+		return {}
+	var elapsed := int(leaf.get("state_frames"))
+	var atk = get_component("AttackComponent")
+	if atk and atk.has_method("current_move_state") \
+			and atk.current_move_state() == leaf:
+		elapsed = int(atk.clock_elapsed())
+	elif leaf.get("_clock") != null:
+		elapsed = int(leaf.get("_clock"))
+	var key := "%s#%d" % [String(leaf.name),
+		int(leaf.get("enter_serial"))]
+	var max_hits := int(leaf.get("armor_max_hits"))
+	var remaining := armor_hits_remaining \
+		if armor_move_key == key else max_hits
+	return {
+		"key": key,
+		"move": String(leaf.name),
+		"elapsed": elapsed,
+		"start": int(leaf.get("armor_start_frame")),
+		"end": int(leaf.get("armor_end_frame")),
+		"max_hits": max_hits,
+		"remaining": remaining,
+		"multiplier": float(
+			leaf.get("armor_damage_multiplier")),
+		"vs": String(leaf.get("armor_vs")),
+		"delay": int(leaf.get(
+			"armor_absorb_delay_frames")),
+	}
+
+# Tipos absorvidos: lista declarada ou o padrao do
+# Power Crush (high,mid; baixo e throw vencem).
+static func armor_levels(vs: String) -> Array:
+	var levels: Array = []
+	for token in vs.split(",", false):
+		var t := token.strip_edges().to_lower()
+		if t != "" and not (t in levels):
+			levels.append(t)
+	if levels.is_empty():
+		return ["high", "mid"]
+	return levels
+
+# Candidato a absorver este strike, sem consumir:
+# janela do golpe no frame da deteccao (snapshot),
+# tipo declarado, hits restantes e mesma execucao.
+# Block nunca e candidato (bloquear nao consome).
+func armor_candidate(decl: Dictionary,
+		attack_level: String,
+		is_blocking: bool) -> bool:
+	if is_blocking or decl.is_empty():
+		return false
+	if int(decl.get("max_hits", 0)) <= 0:
+		return false
+	var elapsed := int(decl.get("elapsed", -1))
+	if elapsed < int(decl.get("start", 0)) \
+			or elapsed > int(decl.get("end", 0)):
+		return false
+	if not (attack_level in armor_levels(
+			String(decl.get("vs", "")))):
+		return false
+	if int(decl.get("remaining", 0)) <= 0:
+		return false
+	# A execucao declarada precisa ser a folha atual:
+	# se outro golpe do lote ja interrompeu, nao absorve.
+	var atual := current_armor_declaration()
+	return not atual.is_empty() \
+		and String(atual.get("key", "")) \
+		== String(decl.get("key", ""))
+
+# Consome 1 hit de armadura (chamado so quando o dano
+# nao e letal: KO vence e nao consome). Renova os hits
+# se e a primeira absorcao desta execucao e arma o
+# atraso declarado. Retorna hits restantes, -1 se nao
+# absorveu.
+func consume_armor(decl: Dictionary) -> int:
+	var key := String(decl.get("key", ""))
+	if armor_move_key != key:
+		armor_move_key = key
+		armor_hits_remaining = int(
+			decl.get("max_hits", 0))
+	if armor_hits_remaining <= 0:
+		return -1
+	armor_hits_remaining -= 1
+	armor_delay_frames_left = maxi(
+		armor_delay_frames_left,
+		int(decl.get("delay", 0)))
+	return armor_hits_remaining
+
+# Leitura pra hash/painel: "golpe#serial:restantes/atraso"
+# ou "-" sem armadura em execucao.
+func armor_hash_part() -> String:
+	if armor_move_key == "":
+		return "-"
+	return "%s:%d/%d" % [armor_move_key,
+		armor_hits_remaining, armor_delay_frames_left]
+
+# Texto curto pro painel F11: declaracao do golpe atual
+# e hits restantes, ou "-" desligado.
+func armor_text() -> String:
+	var decl := current_armor_declaration()
+	if decl.is_empty() \
+			or int(decl.get("max_hits", 0)) <= 0:
+		return "-"
+	return "janela %d-%df vs %s hits %d/%d dano x%.2f atraso %df" % [
+		int(decl["start"]), int(decl["end"]),
+		",".join(armor_levels(String(decl["vs"]))),
+		int(decl["remaining"]), int(decl["max_hits"]),
+		float(decl["multiplier"]), int(decl["delay"])]
+
 
 # ==========================================
 # 🌉 A PONTE PARA OS COMPONENTES

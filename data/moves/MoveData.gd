@@ -107,6 +107,30 @@ extends Resource
 @export var status_id: String = ""
 @export var status_duration_frames: int = 0
 @export var status_clear_on_hit: bool = true
+# Janela de armadura declarativa por golpe (ideia do Tekken
+# 8, Power Crush, aprovada em 2026-12-30): dentro da
+# janela de frames do golpe [armor_start_frame,
+# armor_end_frame], o golpe absorve ate armor_max_hits
+# hits dos tipos declarados em armor_vs (lista separada
+# por virgula com high/mid/low; vazio = high,mid, o
+# padrao do Power Crush: baixo e throw vencem). Absorver
+# toma o dano (x armor_damage_multiplier) sem hitstun
+# nem interrupcao: a transicao do golpe continua.
+# armor_absorb_delay_frames congela o relogio do golpe
+# absorvente por esses frames apos absorver (0 = sem
+# atraso alem do hitstop normal). KO ainda vence (dano
+# letal nao e absorvido); block nao consome armadura;
+# trade absorve dos dois lados; projetil conta pelo
+# attack_level dele. Padrao desligado: janela 0..0 e
+# max_hits 0 nos 64 golpes; nenhum golpe real usa ainda
+# (decisao golpe a golpe). Faixa valida em
+# tools/validate_armor.gd.
+@export var armor_start_frame: int = 0
+@export var armor_end_frame: int = 0
+@export var armor_max_hits: int = 0
+@export var armor_damage_multiplier: float = 1.0
+@export var armor_vs: String = ""
+@export var armor_absorb_delay_frames: int = 0
 
 @export_group("Animação")
 @export var animation_name: String = ""

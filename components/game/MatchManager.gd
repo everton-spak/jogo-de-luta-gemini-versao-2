@@ -975,6 +975,8 @@ func _reset_single_fighter(f: Fighter, spawn_pos: Vector2, initial_dir: float) -
 		f.reset_conditional_round()
 	if f.has_method("reset_statuses"):
 		f.reset_statuses()
+	if f.has_method("reset_armor"):
+		f.reset_armor()
 	f.velocity = Vector2.ZERO
 	if "pre_slide_velocity" in f:
 		f.pre_slide_velocity = Vector2.ZERO
@@ -1558,6 +1560,14 @@ func _fd_start_record(leaf) -> Dictionary:
 		"status_id": String(leaf.get("status_id")),
 		"status_duration": int(leaf.get("status_duration_frames")),
 		"status_clear_on_hit": bool(leaf.get("status_clear_on_hit")),
+		"armor_start": int(leaf.get("armor_start_frame")),
+		"armor_end": int(leaf.get("armor_end_frame")),
+		"armor_max_hits": int(leaf.get("armor_max_hits")),
+		"armor_multiplier": float(
+			leaf.get("armor_damage_multiplier")),
+		"armor_vs": String(leaf.get("armor_vs")),
+		"armor_delay": int(
+			leaf.get("armor_absorb_delay_frames")),
 		"hitstun_sec": float(md.hitstun) if md else float(leaf.get("hitstun")),
 		"phase": "startup",
 		"elapsed": 0,
@@ -1731,6 +1741,10 @@ func frame_data_snapshot() -> Dictionary:
 		"status_id": "", "status_duration": 0,
 		"status_clear_on_hit": true,
 		"status_defender": "-",
+		"armor_start": 0, "armor_end": 0,
+		"armor_max_hits": 0, "armor_multiplier": 1.0,
+		"armor_vs": "", "armor_delay": 0,
+		"armor_defender": "-",
 		"hitstun_frames": 0,
 		"contact_frame": 0,
 		"variant": "",
@@ -1757,6 +1771,9 @@ func frame_data_snapshot() -> Dictionary:
 		if fighter_p2.has_method("status_text"):
 			snap["status_defender"] = String(
 				fighter_p2.status_text())
+		if fighter_p2.has_method("armor_text"):
+			snap["armor_defender"] = String(
+				fighter_p2.armor_text())
 	if rec.is_empty():
 		return snap
 	if fighter_p1:
@@ -1805,6 +1822,14 @@ func frame_data_snapshot() -> Dictionary:
 		"status_duration": int(rec.get("status_duration", 0)),
 		"status_clear_on_hit": bool(
 			rec.get("status_clear_on_hit", true)),
+		"armor_start": int(rec.get("armor_start", 0)),
+		"armor_end": int(rec.get("armor_end", 0)),
+		"armor_max_hits": int(
+			rec.get("armor_max_hits", 0)),
+		"armor_multiplier": float(
+			rec.get("armor_multiplier", 1.0)),
+		"armor_vs": String(rec.get("armor_vs", "")),
+		"armor_delay": int(rec.get("armor_delay", 0)),
 		"hitstun_frames": FrameDataScript.stun_frames(float(rec["hitstun_sec"])),
 		"contact_frame": int(rec["contact_frame"]),
 		"variant": String(rec.get("variant", "")),
@@ -1855,6 +1880,15 @@ func frame_data_text() -> String:
 		"sim" if bool(s.get("status_clear_on_hit", true))
 			else "nao",
 		String(s.get("status_defender", "-"))])
+	var armor_vs_txt := String(s.get("armor_vs", ""))
+	lines.append("armadura janela %d-%df vs %s hits %d dano x%.2f atraso %df | defensor: %s" % [
+		int(s.get("armor_start", 0)),
+		int(s.get("armor_end", 0)),
+		armor_vs_txt if armor_vs_txt != "" else "high,mid",
+		int(s.get("armor_max_hits", 0)),
+		float(s.get("armor_multiplier", 1.0)),
+		int(s.get("armor_delay", 0)),
+		String(s.get("armor_defender", "-"))])
 	lines.append("hitstun/blockstun: %df" % s["hitstun_frames"])
 	var adv_line := "vantagem hit %s | block %s" % [
 		FrameDataScript.format_advantage(s["advantage_hit"]),

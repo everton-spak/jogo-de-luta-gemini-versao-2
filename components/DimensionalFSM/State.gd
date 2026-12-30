@@ -48,6 +48,14 @@ var input_buffer: Component
 @export var status_id: String = ""
 @export var status_duration_frames: int = 0
 @export var status_clear_on_hit: bool = true
+# Janela de armadura declarativa: vem do .tres (MoveData).
+# Janela 0..0/max_hits 0 = desligado (comportamento atual).
+@export var armor_start_frame: int = 0
+@export var armor_end_frame: int = 0
+@export var armor_max_hits: int = 0
+@export var armor_damage_multiplier: float = 1.0
+@export var armor_vs: String = ""
+@export var armor_absorb_delay_frames: int = 0
 
 @export_group("Animação")
 @export var animation_name: String = ""
@@ -96,6 +104,11 @@ var posture: PostureComponent # geometria de collider/sprite por postura
 
 var state_time_sec: float = 0.0
 var state_frames: int = 0
+# Quantas vezes este estado foi entrado: distingue uma
+# execucao nova do mesmo golpe da anterior (a armadura
+# declarativa renova os hits a cada execucao). Entra no
+# snapshot pela reflexao de variaveis.
+var enter_serial: int = 0
 
 # Multiplier de carga — lido do SpecialMechanicComponent (a lógica vive lá).
 # Usado por ProjectileAttackState pra escalar o projétil.
@@ -112,7 +125,10 @@ func _apply_move_data() -> void:
 		"cooldown_group","cooldown_start","conditional_trigger",
 		"conditional_uses_per_match","conditional_damage_multiplier",
 		"conditional_launch","status_id","status_duration_frames",
-		"status_clear_on_hit","animation_name",
+		"status_clear_on_hit","armor_start_frame",
+		"armor_end_frame","armor_max_hits",
+		"armor_damage_multiplier","armor_vs",
+		"armor_absorb_delay_frames","animation_name",
 		"recovery_state","charge_pause_frame","charge_pause_tick","anim_close","offset_close","size_close",
 		"anim_far","offset_far","size_far","hitbox_offset","hitbox_size","damage",
 		"hitstun","knockback","attack_level","can_cancel_self","spawn_marker_name",
@@ -162,6 +178,7 @@ func _on_initialized() -> void:
 func enter(_payload: Dictionary = {}) -> void:
 	state_time_sec = 0.0
 	state_frames = 0
+	enter_serial += 1
 
 func exit() -> void:
 	state_time_sec = 0.0

@@ -466,3 +466,25 @@ painel F11 mostrando status do golpe e ativos do
 defensor, e snapshot restaurando lista/timers com
 re-simulacao convergente. Rode com
 `godot --headless --fixed-fps 60 --path . --script res://tests/test_status_temporario.gd`.
+
+## Janela de armadura declarativa por golpe
+
+`test_armadura.gd` (33 checagens): o Power Crush do
+Tekken 8 (aprovado em 2026-12-30) —
+`armor_start_frame`/`armor_end_frame`/`armor_max_hits`/
+`armor_damage_multiplier`/`armor_vs`/
+`armor_absorb_delay_frames` no .tres com padrao
+desligado nos 64 golpes reais, sintetico absorvendo
+mid/high no padrao high,mid tomando dano x0.5 sem
+interromper o golpe, baixo e throw vencendo, block
+sem consumir, fora da janela sem absorver, max_hits
+esgotando, KO vencendo sem consumir, trade absorvendo
+dos dois lados, projetil mid absorvido, atraso
+congelando o relogio do golpe, reset de round
+limpando, validador `tools/validate_armor.gd` sem
+erros no projeto e pegando janela invertida, tipo
+desconhecido/repetido e faixas invalidas, painel F11
+mostrando a declaracao e os hits restantes do
+defensor, e snapshot restaurando hits restantes com
+re-simulacao convergente. Rode com
+`godot --headless --fixed-fps 60 --path . --script res://tests/test_armadura.gd`.

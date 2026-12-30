@@ -31,6 +31,11 @@ var last_conditional_launch: bool = false
 # Status temporario empilhavel: ultimo status aplicado
 # neste defensor, lido por teste/debug/F11.
 var last_status_applied: String = ""
+# Janela de armadura declarativa: ultimo resultado
+# neste defensor, lido por teste/debug/F11.
+var last_armor_absorbed: bool = false
+var last_armor_remaining: int = -1
+var last_armor_multiplier: float = 1.0
 
 # Contato detectado pelo SimPhysics (entered hitbox x hurtbox, ou
 # projetil x hurtbox): enfileira no StrikeResolver com snapshot do
@@ -130,6 +135,11 @@ func _make_snapshot(hit_node: HitboxComponent, contact_point: Vector2,
 		"status_id": String(hit_node.status_id),
 		"status_duration": int(hit_node.status_duration_frames),
 		"status_clear_on_hit": bool(hit_node.status_clear_on_hit),
+		# Armadura do golpe do defensor no frame da
+		# deteccao (janela/tipos/hits da execucao).
+		"armor_decl": fighter.current_armor_declaration()
+			if fighter.has_method(
+				"current_armor_declaration") else {},
 		# Corpo-a-corpo: hitbox filha de componente do lutador.
 		# Projétil: filha do no do projetil (sem recuo no canto).
 		"melee": hit_node.get_parent() is Component,
@@ -223,6 +233,36 @@ func _process_strike(hit_node: HitboxComponent,
 	if last_damage_multiplier != 1.0 and final_damage > 0:
 		final_damage = maxi(1, int(round(final_damage * last_damage_multiplier)))
 
+	# PASSO 3.55: janela de armadura declarativa do
+	# golpe do defensor (Tekken 8, Power Crush). Dentro
+	# da janela e do tipo declarado, absorve: toma o
+	# dano (x multiplicador declarado) sem hitstun nem
+	# interrupcao, a transicao do golpe continua. Block
+	# nao consome; baixo fora dos tipos e throw vencem;
+	# trade absorve dos dois lados; projetil conta pelo
+	# attack_level. Candidato aqui, consumo so depois
+	# de saber que nao e KO (KO vence, nao consome).
+	# Absorvido nao enche orcamento de combo, nao
+	# dispara golpe condicional nem stun/dizzy; status
+	# do contato limpo ainda aplica. Desligado nos
+	# dados = numeros atuais.
+	last_armor_absorbed = false
+	last_armor_remaining = -1
+	last_armor_multiplier = 1.0
+	var armor_decl: Dictionary = snap.get("armor_decl", {})
+	var armor_candidate := false
+	if fighter.has_method("armor_candidate"):
+		armor_candidate = fighter.armor_candidate(
+			armor_decl, attack_level, is_blocking)
+	if armor_candidate:
+		last_armor_multiplier = float(
+			armor_decl.get("multiplier", 1.0))
+		if last_armor_multiplier != 1.0 \
+				and final_damage > 0:
+			final_damage = maxi(1, int(round(
+				final_damage
+				* last_armor_multiplier)))
+
 	# PASSO 3.6: orcamento de combo no defensor (versao do
 	# autor, sem burst). Block nao acumula nem sofre fator.
 	# Hit registra o custo no medidor do defensor; se o
@@ -234,7 +274,8 @@ func _process_strike(hit_node: HitboxComponent,
 	last_combo_budget_pushback_factor = 1.0
 	last_combo_budget_corner_transfer = 0.0
 	var budget_pushback_factor := 1.0
-	if not is_blocking and fighter.has_method(
+	if not is_blocking and not armor_candidate \
+			and fighter.has_method(
 			"register_combo_budget_hit"):
 		var budget: Dictionary = fighter.register_combo_budget_hit(
 			int(snap.get("combo_budget_cost", 0)))
@@ -265,7 +306,8 @@ func _process_strike(hit_node: HitboxComponent,
 	last_conditional_damage_multiplier = 1.0
 	last_conditional_launch = false
 	var conditional_launch_applied := false
-	if not is_blocking and atk_fighter \
+	if not is_blocking and not armor_candidate \
+			and atk_fighter \
 			and is_instance_valid(atk_fighter) \
 			and atk_fighter.has_method("resolve_conditional_hit"):
 		var cond: Dictionary = atk_fighter.resolve_conditional_hit(
@@ -381,22 +423,33 @@ func _process_strike(hit_node: HitboxComponent,
 			if guard_system.consume_from_block(attack_level):
 				target_type = "guard_broken"
 	else:
-		# STUN: adiciona à StunBar antes de decidir o tipo. Se encher, vai pra dizzy.
-		var stun_system = fighter.get_component("StunSystemComponent")
-		var would_dizzy: bool = false
-		if stun_system and stun_system.has_method("add_from_hit"):
-			would_dizzy = stun_system.add_from_hit(attack_level)
-
 		var future_hp: int = (health.current_health - final_damage) if health else 1
-		if future_hp <= 0:
-			target_type = "ko"          # KO vence tudo (morreu)
-		elif would_dizzy:
-			target_type = "dizzy"        # Stun bar encheu → dizzy
-		elif current_stance == "air" or knockback.y < -100 \
-				or conditional_launch_applied:
-			target_type = "juggle"
+		if armor_candidate and future_hp > 0:
+			# Absorveu: consome 1 hit, sem stun/hitstun/
+			# knockback e sem rotear pra HurtFSM.
+			target_type = "armor"
+			last_armor_remaining = \
+				fighter.consume_armor(armor_decl)
+			last_armor_absorbed = \
+				last_armor_remaining >= 0
+			if not last_armor_absorbed:
+				armor_candidate = false
+				target_type = "hurt"
 		else:
-			target_type = "hurt"
+			# STUN: adiciona à StunBar antes de decidir o tipo. Se encher, vai pra dizzy.
+			var stun_system = fighter.get_component("StunSystemComponent")
+			var would_dizzy: bool = false
+			if stun_system and stun_system.has_method("add_from_hit"):
+				would_dizzy = stun_system.add_from_hit(attack_level)
+			if future_hp <= 0:
+				target_type = "ko"          # KO vence tudo (morreu)
+			elif would_dizzy:
+				target_type = "dizzy"        # Stun bar encheu → dizzy
+			elif current_stance == "air" or knockback.y < -100 \
+					or conditional_launch_applied:
+				target_type = "juggle"
+			else:
+				target_type = "hurt"
 
 	if health and health.has_method("take_damage") and final_damage > 0:
 		health.take_damage(final_damage)
@@ -417,6 +470,8 @@ func _process_strike(hit_node: HitboxComponent,
 	if cam and cam.has_method("add_shake"):
 		if target_type == "ko":
 			cam.add_shake(22.0, 0.35)
+		elif target_type == "armor":
+			cam.add_shake(4.0, 0.07)
 		elif not is_blocking and (target_type == "juggle" or base_damage >= 80):
 			cam.add_shake(12.0, 0.16)
 		elif not is_blocking:
@@ -453,6 +508,7 @@ func _process_strike(hit_node: HitboxComponent,
 		if atk_cancel and atk_cancel.has_method("confirm_block"):
 			atk_cancel.confirm_block()
 
-	main_fsm.enter(payload)
+	if target_type != "armor":
+		main_fsm.enter(payload)
 	strike_received.emit(atk_fighter, is_blocking, hitstun_dur, target_type)
 	return true
