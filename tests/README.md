@@ -488,3 +488,26 @@ mostrando a declaracao e os hits restantes do
 defensor, e snapshot restaurando hits restantes com
 re-simulacao convergente. Rode com
 `godot --headless --fixed-fps 60 --path . --script res://tests/test_armadura.gd`.
+
+## Grafo de cancels + testador de combos existentes
+
+`test_grafo_combos.gd` (29 checagens): o grafo de cancels do
+Framesmith adaptado (aprovado em 2026-12-31) —
+`tools/combo_graph.gd` monta as rotas golpe -> golpe por
+resultado (whiff/block/hit/neutral) a partir do CancelComponent,
+dos golpes folha e dos `.tres` com overrides (344 rotas por
+resultado e personagem, 198 executaveis por postura no hit),
+marcando categoria da regra (tier/gatling/self), rotas mortas,
+sem entrada por cancel e ciclos, com mapa deterministico em
+`docs/grafo-de-cancels.md`/`.json`; `tools/run_combo_tester.gd`
+executa as rotas executaveis na simulacao real e diagnostica
+elo a elo (pegou, muito separado, perto demais, passou por
+baixo no aereo, sem ativacao, defensor ja livre) em
+`docs/testador-de-combos.md`. O teste trava grafo sintetico
+conhecido, classificador de whiff sintetico
+(separado/perto/por baixo), grafo real dos 2 personagens,
+rota real de trial conectando como combo, LP longe whiff
+muito separado, aereo alto nao pegando, block e determinismo
+do diagnostico. Nao cria combo novo nem excecao de cancel.
+Rode com
+`godot --headless --fixed-fps 60 --path . --script res://tests/test_grafo_combos.gd`.

@@ -22,7 +22,7 @@ código da engine do jogo.
   blueprint e a arte própria ainda faltam.
 - FSM dimensional com 68 estados declarados por lutador, 64 arquivos
   `.tres` de golpes (golpes folha, variantes e overrides por personagem).
-- Suíte de regressão: **1.320 checagens em 54 arquivos, 0 falhas**.
+- Suíte de regressão: **1.349 checagens em 55 arquivos, 0 falhas**.
 - Matriz de balanceamento IA×IA atual (seed 12345, Difícil, 20 partidas
   por confronto): Equilibrado **35,0%** sem mirrors (14–26), com assimetria
   de lado a observar no playtest. IA×IA é medição, não veredito humano; o
@@ -237,6 +237,33 @@ entre duas máquinas reais.
   condições, whiff-lag, orçamento de combo, cooldown, golpe
   condicional, status e armadura. Rode ao criar lutador ou mudar dado
   declarativo.
+- **Grafo de cancels + testador de combos existentes**
+  (`tools/combo_graph.gd` e `tools/run_combo_tester.gd`, ideia do
+  Framesmith adaptada): o grafo lê a configuração do CancelComponent,
+  os golpes folha e os `.tres` com overrides e desenha as rotas
+  golpe → golpe por resultado (whiff/block/hit/neutral), com a
+  categoria da regra (tier/gatling/self), rotas mortas, golpes sem
+  entrada por cancel e ciclos — mapa em
+  [`docs/grafo-de-cancels.md`](docs/grafo-de-cancels.md) e
+  [`docs/grafo-de-cancels.json`](docs/grafo-de-cancels.json). O
+  testador executa as rotas executáveis na simulação real (caixas,
+  física, hitstun e política de cancel de verdade; entra direto nos
+  estados, sem motion/charge de input, cancel no frame mais cedo
+  após o contato) e diagnostica elo a elo quais combos pegam e
+  quais quebram, e por quê: personagem muito separado (faltaram
+  Xpx pra hitbox encostar), perto demais (passou do defensor),
+  passou por baixo em combo aéreo (hitbox por cima da hurtbox),
+  sem ativação (terminou/pousou antes de ativar) ou conectou mas
+  não é combo (defensor já livre). Relatório atual em
+  [`docs/testador-de-combos.md`](docs/testador-de-combos.md):
+  a 150px (aéreas a 220px de altura), 198 rotas executáveis de
+  profundidade 2 por personagem — Equilibrado 157 combos de
+  verdade, 2 sem combo e 39 quebradas; Zoner 172, 2 e 24 — mais
+  varredura de distância do golpe de abertura, varredura de altura
+  dos aéreos, os Combo Trials executados e amostra em block. Não
+  cria combo novo nem exceção de cancel: é testador do que já
+  existe hoje e mapa pra criar combos no futuro (a etapa 2 do
+  cancel segue adiada). Regenere com os comandos na seção Testes.
 
 ### Pendências e decisões adiadas
 
@@ -312,7 +339,8 @@ Registro cronológico das entregas, com a medição de cada uma. As seções aci
 - Golpe condicional declarativo de uso limitado em 2026-12-28 (ideia do Mortal Kombat 11, Krushing Blow, pesquisa diaria, substituto da pressao de guarda do Guilty Gear -Strive- que o autor deixou para depois): cada .tres de golpe declara `conditional_trigger` (vazio = desligado, padrao nos 64 golpes atuais; `counter` = acertar o defensor atacando fora da recovery dele, `punish` = acertar o defensor na recovery do golpe dele, `whiffs_seguidos` = acertar depois de 3 whiffs seguidos do mesmo golpe, contato reseta a sequencia), `conditional_uses_per_match` (padrao 0, nenhum golpe real ativo ainda — decisao golpe a golpe do autor), `conditional_damage_multiplier` (1.0..3.0, aplicado apos scaling/triangulo/counter/orcamento, minimo 1) e `conditional_launch` (knockback pra cima, reacao juggle; em throw so o dano, launch nao se aplica a coreografia). Dispara sozinho no contato limpo com o gatilho cumprido, consumindo 1 uso da partida: persiste entre rounds, zera em partida nova; block, whiff e trade nao disparam nem consomem. Usos consumidos e sequencia de whiffs entram no StateHash e no snapshot/rollback. `tools/validate_conditional.gd` confere gatilho valido, usos 0..10 e multiplicador 1.0..3.0 nos 64 .tres (avisos: gatilho sem usos, usos sem gatilho, efeito morto/neutro), e o painel F11 mostra gatilho/usos restantes/efeito/whiffs. Sem pressao de guarda/shield/burst/assist e sem abrir as excecoes de cancel da etapa 2. Comportamento identico: matriz seed 12345 com os mesmos confrontos e duracoes (Balanced 35,0% [22,1%-50,5%] (14-26) sem mirrors; fingerprint 95d55e085f9282d8 -> 4140796d5924e5a9 porque hasheia os .tres de golpe, que ganharam os campos). Codigo/assets do Mortal Kombat 11 sao proprietarios: ideia reimplementada, nada copiado.
 - Status temporario declarativo empilhavel em 2026-12-29 (ideia do Persona 4 Arena Ultimax, ailments, pesquisa diaria): cada .tres de golpe declara `status_id` (vazio = desligado, padrao nos 64 golpes atuais; `veneno`, `trava_movimento` ou `dreno_medidor`), `status_duration_frames` (padrao 0, nenhum golpe real aplica ainda — decisao golpe a golpe do autor) e `status_clear_on_hit` (o afetado se livra do status ao acertar limpo o oponente; block/trade nao limpam). O CharacterData do defensor declara a regra (`status_max_simultaneous` padrao 3: status diferentes coexistem ate o maximo, reaplicar o mesmo renova pela maior duracao entre restante e nova, aplicar um novo acima do maximo empurra o mais antigo pra fora) e os parametros dos efeitos (`status_effects`: veneno tira `tick_damage` a cada `tick_interval_frames` sem matar, para em 1 HP; trava_movimento multiplica a velocidade de caminhada/corrida por `speed_multiplier`; dreno_medidor transfere `amount` de medidor pro oponente a cada tick). Aplica so no contato limpo e no grab conectado (block e tech nao aplicam; trade aplica nos dois lados, sem limpar os clear_on_hit de ninguem). Timer em frames inteiros no inicio do tick (hitstop pausa), reset de round limpa, lista ordenada/timers entram no StateHash e no snapshot/rollback, e as condicoes nomeadas `tem_veneno`/`tem_trava_movimento`/`tem_dreno_medidor` leem o status ativo. `tools/validate_status.gd` confere id/duracao 0..3600 nos 64 .tres e regra/parametros dos personagens, e o painel F11 mostra o status do golpe e os ativos do defensor com o tempo restante. Sem shield/burst/assist/pressao de guarda e sem abrir as excecoes de cancel da etapa 2. Comportamento identico: matriz seed 12345 com os mesmos confrontos e duracoes (Balanced 35,0% [22,1%-50,5%] (14-26) sem mirrors; fingerprint muda porque hasheia os .tres, que ganharam os campos). Codigo/assets do Persona 4 Arena Ultimax sao proprietarios: ideia reimplementada, nada copiado.
 - Janela de armadura declarativa por golpe em 2026-12-30 (ideia do Tekken 8, Power Crush, pesquisa diaria): cada .tres de golpe declara `armor_start_frame`/`armor_end_frame` (janela de frames do golpe, padrao 0..0 desligado nos 64 golpes atuais), `armor_max_hits` (padrao 0; nenhum golpe real usa ainda — decisao golpe a golpe do autor), `armor_damage_multiplier` (padrao 1.0), `armor_vs` (vazio = high,mid, o padrao do Power Crush; lista high/mid/low) e `armor_absorb_delay_frames` (padrao 0; congela o relogio do golpe apos absorver). Dentro da janela e do tipo declarado, o golpe absorve ate max_hits por execucao tomando o dano sem hitstun nem interrupcao, a transicao continua; baixo fora dos tipos e throw vencem, block nao consome, trade absorve dos dois lados, projetil conta pelo attack_level, KO vence sem consumir, e absorvido nao enche orcamento de combo, nao dispara golpe condicional nem stun/dizzy (status do contato limpo ainda aplica). Hits restantes/atraso entram no StateHash e no snapshot/rollback, `tools/validate_armor.gd` confere janela/faixas/tipos nos 64 .tres e o painel F11 mostra a declaracao do golpe e os hits restantes do defensor. Sem parry/shield/burst/assist/pressao de guarda/dash cancel/dano potencial/combo breaker e sem abrir as excecoes de cancel da etapa 2. Comportamento identico: matriz seed 12345 com os mesmos confrontos e duracoes (Balanced 35,0% [22,1%-50,5%] (14-26) sem mirrors; fingerprint muda porque hasheia os .tres, que ganharam os campos). Codigo/assets do Tekken 8 sao proprietarios: ideia reimplementada, nada copiado. No mesmo dia, o cancel de avanco pago do Street Fighter 6 e o dano potencial do Killer Instinct foram deixados para depois por decisao do autor (nao usados).
-- Testes combinados: 1320 checagens, 0 falhas, em 54 arquivos de teste (Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 42, frame data real 21, rebinding 34, harness de balanceamento 32, block de projétil da IA 14, avanço/pulo da IA 15, pressão da IA 21, blast do Zoner pacote 2 9, pacote 3 14, pacote 1 9, pacote 4 12, personalidade de CPU 11, trade simultâneo 10, offset simétrico 10, validador de pacote 12, mash do shoryuken 15, autoria de caixas 18, cancel por resultado 27, validador de cancel 17, determinismo 14, snapshot 36, física fixa 22, rollback 28, prompts dinâmicos 29, prioridade de transição declarada 21 e caixas/deslocamento 32 e caixas fase 2 12 e caixas fase 3 22 e caixas fase 5 19 e caixas Ryu deslocamento 58 e caixas Ryu fase 2 26 e caixas Ryu fase 3 89 e caixas Ryu fase 4 92 e caixas Ryu fase 5 16 e alinhamento visual 21 e cobertura da hurtbox 28 e barra S-Groove 18 e stance declarada 36 e condicoes nomeadas 30, whiff-lag 24, orcamento de combo 31, cooldown 37, golpe condicional 34, status temporario 38 e armadura 33).
+- Grafo de cancels + testador de combos existentes em 2026-12-31 (ideia do Framesmith adaptada a pedido do autor: testar vários combos com o grafo e diagnosticar quais pegam e quais não pegam por separação, proximidade ou passar por baixo no aéreo; nenhum gameplay, balanceamento ou exceção de cancel mudou, e nenhum combo novo foi criado): `tools/combo_graph.gd` gera o mapa das rotas por resultado a partir dos `.tres` (344 rotas por resultado e personagem, 198 executáveis por postura no hit; resto é rota teórica do tier, ex.: chão → aéreo sem jump-cancel) em `docs/grafo-de-cancels.md`/`.json`, e `tools/run_combo_tester.gd` executa as rotas executáveis de profundidade 2 dos dois personagens contra o outro, varreduras de distância/altura, Combo Trials e amostra em block, com diagnóstico elo a elo em `docs/testador-de-combos.md` (Equilibrado 157/198 combos de verdade a 150px, Zoner 172/198; quebras concentradas em aéreo passando por cima da hurtbox, cancel pra throw curto por poucos px e projétil aéreo sem ativação antes do pouso). Relatório determinístico (duas rodadas idênticas), matriz seed 12345 idêntica 35,0% (14–26).
+- Testes combinados: 1349 checagens, 0 falhas, em 55 arquivos de teste (Fase B 18, Fase D 5, Fase E 17, comandos 8, hot-reload 7, gravação do dummy 8, núcleo da Fase F 31, wall jump/air dash 18, Combo Trials 19, frame data 42, frame data real 21, rebinding 34, harness de balanceamento 32, block de projétil da IA 14, avanço/pulo da IA 15, pressão da IA 21, blast do Zoner pacote 2 9, pacote 3 14, pacote 1 9, pacote 4 12, personalidade de CPU 11, trade simultâneo 10, offset simétrico 10, validador de pacote 12, mash do shoryuken 15, autoria de caixas 18, cancel por resultado 27, validador de cancel 17, determinismo 14, snapshot 36, física fixa 22, rollback 28, prompts dinâmicos 29, prioridade de transição declarada 21 e caixas/deslocamento 32 e caixas fase 2 12 e caixas fase 3 22 e caixas fase 5 19 e caixas Ryu deslocamento 58 e caixas Ryu fase 2 26 e caixas Ryu fase 3 89 e caixas Ryu fase 4 92 e caixas Ryu fase 5 16 e alinhamento visual 21 e cobertura da hurtbox 28 e barra S-Groove 18 e stance declarada 36 e condicoes nomeadas 30, whiff-lag 24, orcamento de combo 31, cooldown 37, golpe condicional 34, status temporario 38, armadura 33 e grafo de combos 29).
 - Falta da Fase F: os outros 4 lutadores do blueprint e arte própria (hoje os dois usam sprites de referência). Online virou objetivo em 2026-12-21 e o determinismo fechou as etapas 0–5 (hash/replay, frame data real, snapshot, física própria em ponto fixo com espelho exato e rollback online UDP com predição/re-simulação/hash conferido; provado em loopback e com latência artificial, falta testar entre máquinas diferentes).
 
 
@@ -356,7 +384,7 @@ transição é permitida.
 
 ## Testes
 
-São 54 arquivos em `tests/`, 1.320 checagens no total. Rode um teste
+São 55 arquivos em `tests/`, 1.349 checagens no total. Rode um teste
 isolado ou a suíte inteira (o `--fixed-fps 60` mantém o relógio da
 simulação no ritmo real; sem ele, testes sensíveis a timing podem
 falhar por velocidade, não por regressão):
@@ -381,6 +409,13 @@ godot --headless --path . --script res://tools/validate_cooldown.gd
 godot --headless --path . --script res://tools/validate_conditional.gd
 godot --headless --path . --script res://tools/validate_status.gd
 godot --headless --path . --script res://tools/validate_armor.gd
+```
+
+Grafo de cancels e testador de combos (ferramentas, não são testes):
+
+```text
+godot --headless --path . --script res://tools/combo_graph.gd -- --out=docs/grafo-de-cancels.md --json=docs/grafo-de-cancels.json
+godot --headless --fixed-fps 600 --path . --script res://tools/run_combo_tester.gd -- --out=docs/testador-de-combos.md
 ```
 
 Harness de balanceamento e fuzz (ferramenta, não é teste):
@@ -413,6 +448,7 @@ Pesquisa diária de projetos de jogos de luta comparados com este jogo; só entr
 - **Mortal Kombat 11** (https://warnerbrosgames.com/article/official-mortal-kombat-11-launch-announcement) — entrou: golpe condicional declarativo de uso limitado (`conditional_trigger`/`conditional_uses_per_match`/`conditional_damage_multiplier`/`conditional_launch` no .tres, padrao desligado, gatilhos counter/punish/whiffs_seguidos, usos por partida, validador de faixa, leitura no F11). Não usado: Fatal Blow, variacoes customizadas, Fatalities, roster/cenarios/assets/codigo proprietarios. A pressao de guarda do Guilty Gear -Strive-, proposta no mesmo dia, foi deixada para depois por decisao do autor (nao usado).
 - **Persona 4 Arena Ultimax** (https://store.steampowered.com/app/1602010/Persona_4_Arena_Ultimax/?curator_clanid=33635445) — entrou: status temporario declarativo empilhavel (`status_id`/`status_duration_frames`/`status_clear_on_hit` no .tres, padrao desligado, regra/parametros no CharacterData, efeitos veneno/trava_movimento/dreno_medidor, validador, leitura no F11). Não usado: Persona cards/burst/One More Cancel como pacote, panic invertendo inputs como efeito obrigatorio, roster/cenarios/assets/codigo proprietarios.
 - **Tekken 8** (https://tekken.com/) — entrou: janela de armadura declarativa por golpe inspirada no Power Crush (`armor_start_frame`/`armor_end_frame`/`armor_max_hits`/`armor_damage_multiplier`/`armor_vs`/`armor_absorb_delay_frames` no .tres, padrao desligado, validador, leitura no F11). Não usado: Heat System, Rage Art, sidestep/movimento 3D, Ghost Battle, Arcade Quest, lobby, roster/cenarios/assets/codigo proprietarios. No mesmo dia, o cancel de avanco pago do Street Fighter 6 (https://www.streetfighter.com/6/mode/fightingground) foi deixado para depois ate o autor definir a mecanica de correr/dash, e o dano potencial do Killer Instinct: Anniversary Edition (https://www.xbox.com/en-ie/games/store/Killer-Instinct-Anniversary-Edition/9N2HB4MWG7HM) tambem foi deixado para depois (nao usados).
+- **Framesmith** (https://github.com/RobDavenport/framesmith) — entrou adaptado: grafo de cancels gerado dos `.tres` (`tools/combo_graph.gd`, mapa em `docs/grafo-de-cancels.md`/`.json`) e testador de combos existentes sobre o grafo (`tools/run_combo_tester.gd`, diagnóstico elo a elo em `docs/testador-de-combos.md`), sem criar combo novo. Não usado: ferramenta/editor, formato JSON de autoria, exportadores e MCP dele (sem licença na raiz; ideia reimplementada).
 - **FightingChampion** (projeto anterior do autor, resgatado do Replit) — entrou: blueprint da Fase F, com Zoner de charge, mistura de arquétipos e triângulo de vantagem, menu/seleção de personagem, IA em níveis de dificuldade, wall cling/wall jump e air dash. Não usado ainda: os outros 4 lutadores do blueprint e arte própria.
 - **SF3comp** (https://github.com/tmcleroy/sf3comp) — entrou: frame meter e painel de frame data no treino (F11). Não usado: dummy com bloqueio aleatório/após o 1º golpe e drill de hit-confirm, rewind/practice point, rollback online, replay com takeover e modos tag/ring out/survival.
 - **DareFightingICE** (https://www.ice.ci.ritsumei.ac.jp/~ftgaic/index-2.html) — na lista, não usado ainda (decisão de 2026-12-15): cues de áudio acessíveis propostos e adiados. Não usado: plataforma de IA de pesquisa.
